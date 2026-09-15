@@ -1,15 +1,19 @@
 // @ts-check
 /**
- * The agentic scenery.
+ * The scenery.
  *
- * The keynote's second track talks about systems rather than about steps: a
- * model that answers and forgets, a rail someone painted in advance, a loop the
- * puppet drives itself, three gates, a bridge of planks. Those are stages of the
- * same figure, so they belong to the same drawing, but each one needs props that
- * the first track never had.
+ * Most of it belongs to the keynote's second track, which talks about systems
+ * rather than about steps: a model that answers and forgets, a rail someone
+ * painted in advance, a loop the puppet drives itself, three gates, a bridge of
+ * planks. Those are stages of the same figure, so they belong to the same
+ * drawing, but each one needs props that the narrating track never had.
+ *
+ * `neural` is the exception and comes from the first track, where the slide
+ * after the artificial brain opens his head up and looks inside. It lives here
+ * for the same reason as the rest: it is scenery, not figure.
  *
  * They live here instead of in ui/puppet.js for one reason only: that file is
- * already the whole figure, and twelve more scenes inline would bury it. The
+ * already the whole figure, and thirteen more scenes inline would bury it. The
  * split is by *scenery*, not by figure. `puppet()` stays the single entry point,
  * which is what keeps the FLIP morph working: one <svg>, one stable viewBox, the
  * same body flying from composition to composition.
@@ -56,8 +60,17 @@ function pivot(origin, children) {
  * @typedef {Object} Scene
  * @property {SVGElement[]} [behind] Drawn before the body.
  * @property {SVGElement[]} [front] Drawn after the body.
+ * @property {SVGElement[]} [inFigure] The body itself, for a stage in
+ *   `HEAD_ONLY` (ui/puppet.js). These go inside the figure group rather than
+ *   beside it, so they carry `data-role="figure"` and the idle: on those slides
+ *   the scene's drawing is not scenery around a puppet, it is the puppet.
  * @property {SceneMotion[]} [motions]
  * @property {string} [figureTransform] Static transform for the body wrapper.
+ *   Only ever scales *down*. `.puppet` is `overflow: visible` (css/keynote.css,
+ *   required by the FLIP maths), so nothing is clipped to the viewBox: a scene
+ *   that scaled the body up would paint its legs over the copy column and the
+ *   nav. A scene that wants something bigger than life draws it here as scenery
+ *   instead, where every coordinate is its own.
  */
 
 /**
@@ -1209,12 +1222,184 @@ function arc(ctx) {
   }
 }
 
+/**
+ * The zoom into his head, with the model lit inside it.
+ *
+ * This is the one scene here that does not belong to the agentic track. It is
+ * the slide right after "O cérebro artificial", where the story stops being
+ * "there is a brain in there" and becomes "here is what it looks like, and here
+ * is whose you can buy".
+ *
+ * The head is the whole drawing here. It goes back through `inFigure`, so it is
+ * the figure rather than scenery beside one, and there is no body: this slide is
+ * about what is inside his head, and a puppet standing next to it was one thing
+ * too many in a column 156 pixels wide.
+ *
+ * It is drawn from scratch rather than by scaling the real head up, and that is
+ * not a stylistic preference. `.puppet` is `overflow: visible` (css/keynote.css,
+ * required by the FLIP maths), so nothing is clipped to the viewBox and the rest
+ * of the body would paint over the copy column; the idle is a translate in the
+ * figure's own user space, so the same scale turns breathing into bouncing; and
+ * the band above his eyes is about four units tall against fifty two wide, which
+ * no three layer network is legible in.
+ *
+ * Drawing it costs one head shape and buys every coordinate, including a skull
+ * tall enough to hold a network and a face low enough to leave it room. The
+ * eyes, the wedge of a nose and the mouth are the same three marks in the same
+ * arrangement as the puppet's, which is all it takes for it to still read as his.
+ *
+ * @param {SceneContext} ctx
+ * @returns {Scene}
+ */
+function neural(ctx) {
+  const HEAD = { x: 20, y: 18, w: 160, h: 192, rx: 44 }
+  const PANEL = { x: 36, y: 40, w: 128, h: 94 }
+
+  // Three columns, all centred on the panel's middle so the mesh reads as a
+  // funnel narrowing to an answer rather than as a grid.
+  const COLUMNS = [
+    { x: 56, ys: [56, 77, 97, 118] },
+    { x: 100, ys: [56, 71, 87, 103, 118] },
+    { x: 144, ys: [56, 87, 118] },
+  ]
+
+  /*
+   * Every link, as one path with many subpaths.
+   *
+   * Thirty five separate <path> elements would be thirty five nodes to build and
+   * lay out for a drawing nobody reads line by line. The brain on the previous
+   * slide already does it this way (see the link path in ui/puppet.js), and the
+   * two heads look like the same network at two magnifications because of it.
+   */
+  const mesh = COLUMNS.slice(0, -1)
+    .flatMap((column, index) =>
+      column.ys.flatMap((from) =>
+        COLUMNS[index + 1].ys.map(
+          (to) => `M${column.x} ${from} L${COLUMNS[index + 1].x} ${to}`
+        )
+      )
+    )
+    .join(' ')
+
+  /*
+   * Three routes across, lit in turn. A signal has to arrive somewhere to read
+   * as a signal, so each one runs input to hidden to output in a single stroke
+   * instead of lighting a layer at a time.
+   */
+  /*
+   * Three routes across, lit in turn. A signal has to arrive somewhere to read
+   * as a signal, so each one runs input to hidden to output in a single stroke
+   * rather than lighting a layer at a time.
+   *
+   * Not `litTrail`, which is the helper for exactly this shape: it draws its own
+   * faint dashed copy underneath, and here the mesh above already is that layer.
+   * Both at once put three sets of lines in one small box and the diagram went
+   * muddy. Only the bright copy is wanted.
+   */
+  const routes = [
+    'M56 77 L100 56 L144 56',
+    'M56 97 L100 87 L144 87',
+    'M56 56 L100 103 L144 118',
+  ].map(
+    (d) =>
+      s('path', {
+        d,
+        stroke: ctx.spark,
+        'stroke-width': 2.6,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        fill: 'none',
+        opacity: 0,
+      })
+  )
+
+  const nodes = COLUMNS.flatMap((column) =>
+    column.ys.map((y) =>
+      s('circle', { cx: column.x, cy: y, r: 6, fill: ctx.spark, filter: `url(#${ctx.gradientId})` })
+    )
+  )
+
+  // Haloes on the middle column only. On every node at once it was a christmas
+  // tree; on the middle one it reads as the layer that is doing the work.
+  const haloes = COLUMNS[1].ys.map((y) =>
+    s('circle', { cx: COLUMNS[1].x, cy: y, r: 13, fill: ctx.spark, opacity: 0 })
+  )
+
+  /*
+   * His head, drawn large and in section.
+   *
+   * The cranium is taller here than on the real figure and the face sits low in
+   * it. That is a liberty, and it is the whole reason the drawing works: on the
+   * puppet's own proportions the band above the eyes is about four units tall
+   * against fifty two wide, and no three layer network is legible in a strip
+   * that shape. Sat low, the face leaves a nearly square skull to draw into and
+   * still reads as him, because the eyes, the wedge of a nose and the mouth are
+   * the same three marks in the same arrangement.
+   */
+  const head = [
+    s('rect', {
+      x: HEAD.x,
+      y: HEAD.y,
+      width: HEAD.w,
+      height: HEAD.h,
+      rx: HEAD.rx,
+      fill: ctx.colors.body,
+    }),
+
+    // The cutaway: the head is open, and this is the recess behind the panel.
+    s('rect', {
+      x: PANEL.x,
+      y: PANEL.y,
+      width: PANEL.w,
+      height: PANEL.h,
+      rx: 10,
+      fill: INK,
+      opacity: 0.11,
+    }),
+    s('rect', {
+      x: PANEL.x,
+      y: PANEL.y,
+      width: PANEL.w,
+      height: PANEL.h,
+      rx: 10,
+      fill: 'none',
+      stroke: ctx.woodDark,
+      'stroke-width': 1.6,
+      opacity: 0.5,
+    }),
+
+    s('path', { d: mesh, stroke: ctx.spark, 'stroke-width': 1.4, fill: 'none', opacity: 0.4 }),
+    ...routes,
+    ...haloes,
+    ...nodes,
+
+    // The same three marks the puppet has, in the same arrangement, which is all
+    // it takes for the head to still be read as his.
+    s('circle', { cx: 64, cy: 160, r: 12, fill: INK }),
+    s('circle', { cx: 136, cy: 160, r: 12, fill: INK }),
+    s('path', { d: 'M100 166 L134 174 L100 182 Z', fill: ctx.colors.shade }),
+    s('path', {
+      d: 'M78 192 Q100 204 122 192',
+      stroke: INK,
+      'stroke-width': 3.5,
+      fill: 'none',
+      'stroke-linecap': 'round',
+    }),
+  ]
+
+  return {
+    inFigure: head,
+    motions: [...chase(routes, 700), ...chase(haloes, 430)],
+  }
+}
+
 /* ------------------------------- the table -------------------------------- */
 
 /**
  * @type {Readonly<Record<string, (ctx: SceneContext) => Scene>>}
  */
 const SCENES = Object.freeze({
+  neural,
   stateless,
   augmented,
   workflow,
@@ -1230,14 +1415,15 @@ const SCENES = Object.freeze({
 })
 
 /**
- * Every stage this module can draw, in narrative order.
+ * Every stage this module can draw.
  *
- * Exported so ui/puppet.js can fold it into PUPPET_STAGES without repeating the
- * list, which keeps the "a typo'd stage name fails loudly" test honest.
+ * Exported for the tests, which pin it against PUPPET_STAGES in both directions:
+ * a scene whose name is not a declared stage would never be reached, and a scene
+ * drawn but shown by no slide is dead weight.
  *
  * @type {ReadonlyArray<string>}
  */
-export const AGENTIC_STAGES = Object.freeze(Object.keys(SCENES))
+export const SCENE_STAGES = Object.freeze(Object.keys(SCENES))
 
 /**
  * @param {string} stage

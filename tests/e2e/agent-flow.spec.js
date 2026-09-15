@@ -687,10 +687,59 @@ test('the keynote runs end to end from both entry points', async ({ page }) => {
   await expect(page.locator('.keynote__track')).toHaveCount(2)
 })
 
+test('the shelf of models answers to the click without moving the slide', async ({ page }) => {
+  await page.goto('/')
+  await openTrack(page, 'Meu primeiro agente')
+  await goToNote(page, 'Qual cérebro encaixar?', SLIDES)
+
+  const counter = page.locator('.keynote__counter')
+  const at = await counter.textContent()
+  const select = page.locator('.knote-picker__select')
+
+  // Anthropic is the shelf it opens on, and one model on it is recommended.
+  await expect(page.locator('.knote-picker__model').first()).toContainText('Claude')
+  await expect(page.locator('.knote-picker__badge')).toHaveCount(1)
+
+  await select.selectOption({ label: 'Google' })
+  await expect(page.locator('.knote-picker__model').first()).toContainText('Gemini')
+  await expect(page.locator('.knote-picker__badge')).toHaveCount(1)
+
+  await select.selectOption({ label: 'DeepSeek' })
+  await expect(page.locator('.knote-picker__model').first()).toContainText('DeepSeek')
+
+  /*
+   * The whole reason the block is marked interactive. The stage advances on any
+   * click that is not on a control, so without the guard a miss of a few pixels
+   * beside the dropdown would cost the reader their place in the deck.
+   */
+  await page.locator('.knote-picker__field').click({ position: { x: 2, y: 2 } })
+  await page.locator('.knote-picker__shelf').click({ position: { x: 4, y: 4 } })
+  await expect(counter).toHaveText(String(at))
+
+  /*
+   * And the arrows belong to the dropdown while it has focus. Pressing one here
+   * must not do both things at once, which is the failure the guard exists for.
+   */
+  await select.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(counter).toHaveText(String(at))
+
+  /*
+   * Tab out and the deck has them back. By the counter rather than by the title
+   * of whatever follows: this deck gets notes inserted into the middle of it, and
+   * a test that names the next slide breaks on an edit it has nothing to say
+   * about. The claim here is only that the arrow moved the deck one note on.
+   */
+  const note = Number((await counter.textContent())?.split('/')[0])
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('ArrowRight')
+  await expect(counter).toHaveText(`${note + 1} / ${SLIDES}`)
+})
+
 test('the keynote explains Guard Rails with the nose that grows', async ({ page }) => {
   await page.goto('/')
   await openTrack(page, 'Meu primeiro agente')
-  for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight')
+  await goToNote(page, 'Guard Rails', SLIDES)
 
   await expect(page.locator('.keynote__title')).toHaveText('Guard Rails')
   await expect(page.locator('.keynote__story')).toContainText('o nariz crescia')
@@ -775,7 +824,7 @@ test('the puppet is alive on every slide, not only on the ones with props', asyn
       return figure ? getComputedStyle(figure).transform : 'none'
     })
 
-  for (let slide = 1; slide <= 11; slide += 1) {
+  for (let slide = 1; slide <= SLIDES - 1; slide += 1) {
     const before = await pose()
     await page.waitForTimeout(240)
     const after = await pose()

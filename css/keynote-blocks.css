@@ -1,9 +1,10 @@
 /*
  * The keynote's content blocks (js/ui/keynote-blocks.js).
  *
- * These sit under the lesson on the agentic track. They are the only place in
- * the app with a real table, a log and a bar chart, so the rules here are
- * deliberately narrow: nothing outside `.keynote__blocks` is affected.
+ * These sit beside the lesson, on every slide of the agentic track and on the
+ * one slide of the narrating track that carries a shelf of models. They are the
+ * only place in the app with a real table, a log and a bar chart, so the rules
+ * here are deliberately narrow: nothing outside `.keynote__blocks` is affected.
  *
  * The loops live here rather than in JS on purpose. A CSS animation is silenced
  * by the global prefers-reduced-motion rule in base.css and holds no reference to
@@ -543,5 +544,368 @@
 
   .knote-ladder__rung[data-level='3'] {
     margin-left: var(--space-5);
+  }
+}
+
+/* -------------------------------- picker --------------------------------- */
+
+/*
+ * The one block you use rather than read: a rail of companies, and the shelf
+ * behind whichever is pressed.
+ *
+ * The shelf has a floor. Without it the column's height would track whichever
+ * company has the most models, and because the stage centres its row, picking a
+ * company with three models after one with four would shift the whole
+ * composition, puppet included, up by half a row. A list that moves the drawing
+ * when you read it is worse than a list with a gap at the bottom.
+ */
+
+.knote--picker {
+  /* The block owns its clicks; see OWN_CLICK in js/ui/keynote.js. */
+  cursor: default;
+}
+
+.knote-picker__field {
+  display: block;
+  cursor: pointer;
+}
+
+.knote-picker__label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: var(--text-helper);
+  font-weight: var(--weight-label);
+  color: var(--text-secondary);
+}
+
+/*
+ * The caret is drawn rather than left to the platform, because `appearance: none`
+ * is what makes the control match the app's inputs and it takes the native arrow
+ * with it. Positioned over the select, and not listening for clicks, so the
+ * whole field still opens the dropdown.
+ */
+.knote-picker__control {
+  position: relative;
+  display: block;
+}
+
+.knote-picker__select {
+  appearance: none;
+  padding-right: 36px;
+  font-size: var(--text-label);
+  font-weight: var(--weight-label);
+  cursor: pointer;
+}
+
+.knote-picker__caret {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  pointer-events: none;
+  color: var(--text-muted);
+}
+
+.knote-picker__select:focus + .knote-picker__caret {
+  color: var(--accent);
+}
+
+.knote-picker__shelf {
+  margin-top: var(--space-3);
+}
+
+/*
+ * Two lines held open whether the sentence needs them or not. Both floors here
+ * are the same idea as the shelf comment above: every company has to occupy the
+ * same height, or reading the list moves the drawing next to it.
+ */
+.knote-picker__note {
+  min-height: 36px;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-helper);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+}
+
+.knote-picker__models {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+  /*
+   * Four rows and their three gaps, at the height a two line description takes.
+   * The descriptions are the companies' own words now, and several of them do
+   * not fit on one line, so the floor is measured on the taller row.
+   */
+  min-height: 326px;
+}
+
+.knote-picker__model {
+  padding: 8px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-secondary);
+}
+
+.knote-picker__model[data-pick='true'] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+.knote-picker__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.knote-picker__name {
+  font-size: var(--text-label);
+  font-weight: var(--weight-label);
+  color: var(--text-primary);
+}
+
+.knote-picker__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 11px;
+  font-weight: var(--weight-label);
+  letter-spacing: 0.02em;
+  color: var(--accent-deep);
+}
+
+.knote-picker__use {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-helper);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+}
+
+.knote-picker__source {
+  margin-top: var(--space-2);
+  font-size: 11px;
+  line-height: var(--leading-normal);
+  color: var(--text-muted);
+}
+
+.knote-picker__footnote {
+  margin-top: var(--space-3);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/*
+ * Stacked, the shelf is under the rail rather than beside anything, so the floor
+ * that keeps the desktop composition still is just dead space here.
+ */
+@media (max-width: 1000px) {
+  .knote-picker__note,
+  .knote-picker__models {
+    min-height: 0;
+  }
+}
+
+/* ------------------------------- tradeoff -------------------------------- */
+
+/*
+ * Two approaches side by side, each split into what it buys and what it costs.
+ *
+ * Distinct from `compare` on purpose. That one is for "these are different
+ * things"; this is for "both are valid, and here is the bill", so the split is
+ * the content and not decoration. The two columns are the same width whatever
+ * they hold, because the moment one looks bigger than the other the drawing has
+ * made an argument the words did not.
+ */
+
+.knote-tradeoff {
+  display: grid;
+  /* Box, channel, box. The middle is fixed so the two boxes stay identical. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+/* ---- the channel between the two boxes ---- */
+
+.knote-tradeoff__bridge {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: center;
+  width: 52px;
+  padding: var(--space-4) 0;
+}
+
+.knote-tradeoff__track {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 50%;
+  margin-left: -1px;
+  border-left: 2px dashed var(--border-strong);
+}
+
+/* The request, falling. */
+.knote-tradeoff__drop {
+  position: absolute;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  animation: knote-bridge-drop 2400ms linear infinite;
+}
+
+/* One pair of arrows, pointing into both boxes at once. */
+.knote-tradeoff__rung {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  color: var(--accent);
+  opacity: 0.2;
+  animation: knote-bridge-rung 2400ms var(--ease-out) infinite;
+}
+
+@keyframes knote-bridge-drop {
+  0% {
+    top: 2%;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+  }
+  100% {
+    top: 95%;
+    opacity: 0;
+  }
+}
+
+/*
+ * Standing still, the channel still has to say what it says.
+ *
+ * The global reduce rule in base.css collapses these loops to nothing, which
+ * would leave the arrows at the quarter opacity they rest at between beats and
+ * the dot wherever the layout happened to drop it. Pinned to the middle and
+ * turned up, the still picture is the same claim the animation makes: one
+ * request, arriving, going both ways.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .knote-tradeoff__rung {
+    opacity: 0.8;
+  }
+
+  .knote-tradeoff__drop {
+    top: 50%;
+    margin-top: -4.5px;
+  }
+}
+
+@keyframes knote-bridge-rung {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  8% {
+    opacity: 1;
+  }
+  34% {
+    opacity: 0.2;
+  }
+}
+
+.knote-tradeoff__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-secondary);
+}
+
+.knote-tradeoff__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-label);
+  font-weight: var(--weight-label);
+  color: var(--text-primary);
+}
+
+.knote-tradeoff__icon {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+/* The pair of these is the argument: same request, two shapes. */
+.knote-tradeoff__example {
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+}
+
+.knote-tradeoff__side-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: var(--weight-label);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.knote-tradeoff__side[data-kind='pros'] .knote-tradeoff__side-icon {
+  color: var(--success);
+}
+
+.knote-tradeoff__side[data-kind='cons'] .knote-tradeoff__side-icon {
+  color: var(--danger);
+}
+
+.knote-tradeoff__side-icon {
+  display: inline-flex;
+}
+
+.knote-tradeoff__list {
+  margin-top: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  list-style: none;
+  font-size: var(--text-helper);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+}
+
+/*
+ * Stacked, the two stop being a comparison and become two lists in a row, and a
+ * channel that ran between them would now run above one of them and mean nothing.
+ */
+@media (max-width: 1000px) {
+  .knote-tradeoff {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .knote-tradeoff__bridge {
+    display: none;
   }
 }

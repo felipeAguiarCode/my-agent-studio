@@ -22,7 +22,7 @@
  * animation on a discarded node holds no reference that would keep it alive.
  */
 
-import { h } from '../lib/dom.js'
+import { h, setChildren } from '../lib/dom.js'
 import { icon } from '../icons.js'
 import { playEnter, prefersReducedMotion } from './flip.js'
 
@@ -87,8 +87,34 @@ import { playEnter, prefersReducedMotion } from './flip.js'
  */
 
 /**
+ * @typedef {Object} TradeoffBlock Two approaches, each with what it buys and
+ *   what it costs. `compare` puts the two side by side as flat lists, which is
+ *   right when the argument is "these differ"; this one is for "both are valid,
+ *   and here is the bill", so the good and the bad are split rather than mixed
+ *   into one column the reader has to sort themselves.
+ * @property {'tradeoff'} type
+ * @property {string} [caption]
+ * @property {ReadonlyArray<{
+ *   title: string,
+ *   iconName: string,
+ *   example?: string,
+ *   pros: ReadonlyArray<string>,
+ *   cons: ReadonlyArray<string>,
+ * }>} columns
+ */
+
+/**
+ * @typedef {Object} PickerBlock A rail of choices, and the shelf behind each one.
+ * @property {'picker'} type
+ * @property {string} [caption]
+ * @property {ReadonlyArray<import('../data/llm-vendors.js').Vendor>} vendors
+ * @property {string} [footnote]
+ */
+
+/**
  * @typedef {PointsBlock | TableBlock | FlowBlock | TraceBlock | MeterBlock
- *   | CompareBlock | LadderBlock | LinksBlock} KeynoteBlock
+ *   | CompareBlock | LadderBlock | LinksBlock | TradeoffBlock
+ *   | PickerBlock} KeynoteBlock
  */
 
 /** How each kind of trace row is labelled and marked. */
@@ -419,6 +445,217 @@ function links(block) {
 }
 
 /**
+ * @param {TradeoffBlock} block
+ * @returns {RenderedBlock}
+ */
+function tradeoff(block) {
+  /**
+   * @param {'pros' | 'cons'} kind
+   * @param {ReadonlyArray<string>} items
+   * @returns {HTMLElement}
+   */
+  const list = (kind, items) =>
+    h(
+      'div',
+      { class: 'knote-tradeoff__side', dataset: { kind } },
+      h(
+        'p',
+        { class: 'knote-tradeoff__side-label' },
+        h(
+          'span',
+          { class: 'knote-tradeoff__side-icon', 'aria-hidden': 'true' },
+          icon(kind === 'pros' ? 'check' : 'circle-slash', { size: 12 })
+        ),
+        kind === 'pros' ? 'A favor' : 'O preço'
+      ),
+      h('ul', { class: 'knote-tradeoff__list' }, ...items.map((item) => h('li', null, item)))
+    )
+
+  const columns = block.columns.map((column) =>
+    h(
+      'div',
+      { class: 'knote-tradeoff__column' },
+      h(
+        'p',
+        { class: 'knote-tradeoff__title' },
+        h(
+          'span',
+          { class: 'knote-tradeoff__icon', 'aria-hidden': 'true' },
+          icon(column.iconName, { size: 14 })
+        ),
+        column.title
+      ),
+      // The example first, because the pair of them is the whole argument: two
+      // sentences that ask for the same thing and get there differently.
+      column.example ? h('p', { class: 'knote-tradeoff__example' }, column.example) : null,
+      list('pros', column.pros),
+      list('cons', column.cons)
+    )
+  )
+
+  /*
+   * The channel between the two boxes.
+   *
+   * It carries the claim the caption makes: one request, and it goes both ways.
+   * A pulse falls down the middle and each pair of arrows lights as it passes,
+   * pointing into both boxes at once, so the eye is told that the two columns
+   * are two answers to the same thing rather than two unrelated lists.
+   *
+   * The loop is CSS, per the rule at the top of css/keynote-blocks.css: it runs
+   * forever, so it has to be reachable by the global reduce-motion rule and hold
+   * no reference that outlives the slide. Only the per-arrow offset is set here,
+   * the same way the flow block staggers its chips.
+   */
+  const bridge = h(
+    'div',
+    { class: 'knote-tradeoff__bridge', 'aria-hidden': 'true' },
+    h('span', { class: 'knote-tradeoff__track' }),
+    h('span', { class: 'knote-tradeoff__drop' }),
+    ...[0, 1, 2].map((index) =>
+      h(
+        'span',
+        {
+          class: 'knote-tradeoff__rung',
+          style: { animationDelay: `${160 + index * 800}ms` },
+        },
+        icon('chevron-left', { size: 14 }),
+        icon('chevron-right', { size: 14 })
+      )
+    )
+  )
+
+  return {
+    element: h(
+      'div',
+      { class: 'knote knote--tradeoff' },
+      caption(block.caption),
+      h('div', { class: 'knote-tradeoff' }, columns[0], bridge, ...columns.slice(1))
+    ),
+    steps: columns,
+  }
+}
+
+/**
+ * The deck's one interactive block: a rail of choices, and the shelf behind the
+ * one that is pressed.
+ *
+ * A plain labelled `<select>`. Seven companies as a row of chips wrapped onto
+ * two lines and spent eighty pixels of a column that has better uses; a select
+ * says the same thing in one line, and a list of named alternatives where one is
+ * chosen is the control's whole job.
+ *
+ * `data-interactive` is what stops a click in here from also advancing the
+ * slide, and what stops the deck from taking the arrow keys away from the open
+ * dropdown. ui/keynote.js looks for it.
+ *
+ * @param {PickerBlock} block
+ * @returns {RenderedBlock}
+ */
+function picker(block) {
+  let current = 0
+
+  const shelf = h('div', { class: 'knote-picker__shelf' })
+  /*
+   * Its own live region. The dialog has one, but it is rewritten on every slide
+   * change, so anything announced through it here would be overwritten by the
+   * next arrow press. Changing shelves moves no focus, so without this the swap
+   * is silent.
+   */
+  const spoken = h('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' })
+
+  /** @returns {HTMLElement[]} The rows, so a repaint can cascade them. */
+  function fill() {
+    const vendor = block.vendors[current]
+
+    const rows = vendor.models.map((model) =>
+      h(
+        'li',
+        { class: 'knote-picker__model', dataset: { pick: String(Boolean(model.pick)) } },
+        h(
+          'span',
+          { class: 'knote-picker__head' },
+          h('span', { class: 'knote-picker__name' }, model.name),
+          model.pick
+            ? h(
+                'span',
+                { class: 'knote-picker__badge' },
+                h('span', { 'aria-hidden': 'true' }, icon('sparkles', { size: 12 })),
+                'mais indicado'
+              )
+            : null
+        ),
+        h('span', { class: 'knote-picker__use' }, model.use)
+      )
+    )
+
+    setChildren(
+      shelf,
+      h('p', { class: 'knote-picker__note' }, vendor.note),
+      h('ul', { class: 'knote-picker__models' }, ...rows),
+      // Named per company, because the descriptions are theirs and not ours, and
+      // because it is the line that tells a reader where to go and check.
+      h('p', { class: 'knote-picker__source' }, `Descrições: ${vendor.source}`)
+    )
+
+    const pick = vendor.models.find((model) => model.pick)
+    spoken.textContent = `${vendor.name}: ${vendor.models.length} modelos. Mais indicado: ${pick?.name ?? 'nenhum'}.`
+
+    return rows
+  }
+
+  const select = h(
+    'select',
+    {
+      class: 'input knote-picker__select',
+      onchange: (/** @type {Event} */ event) => {
+        const chosen = Number(/** @type {HTMLSelectElement} */ (event.target).value)
+        if (chosen === current) return
+        current = chosen
+        /*
+         * No head start on a repaint. revealAll's default delay is 220ms and
+         * playEnter holds the node invisible for the whole of it, so the shelf
+         * would read as blank for a fifth of a second after every change, and as
+         * permanently blank to anyone moving through the list with the keyboard.
+         */
+        revealAll(fill(), { start: 0, step: 45, distance: 8 })
+      },
+    },
+    // The index is the value: the shelf is picked by position, and nothing here
+    // needs to know that a company has an id.
+    ...block.vendors.map((vendor, index) =>
+      h('option', { value: String(index), selected: index === current }, vendor.name)
+    )
+  )
+
+  // Wrapping rather than `for` and an id: the association is structural, so
+  // there is no generated id to keep unique across two decks and a wiki.
+  const field = h(
+    'label',
+    { class: 'knote-picker__field' },
+    h('span', { class: 'knote-picker__label' }, 'Empresa'),
+    h('span', { class: 'knote-picker__control' }, select, h('span', { class: 'knote-picker__caret', 'aria-hidden': 'true' }, icon('chevron-down', { size: 15 })))
+  )
+
+  // The first paint is not cascaded here: renderBlocks' own reveal() handles it
+  // when there is one, and on the slide-direct entry point there is none at all,
+  // which is exactly why the resting state has to be the correct one.
+  const rows = fill()
+
+  return {
+    element: h(
+      'div',
+      { class: 'knote knote--picker', dataset: { interactive: 'true' } },
+      caption(block.caption),
+      field,
+      shelf,
+      block.footnote ? h('p', { class: 'knote-picker__footnote' }, block.footnote) : null,
+      spoken
+    ),
+    steps: [field, ...rows],
+  }
+}
+
+/**
  * How fast each kind of block cascades. Only the trace differs, and it differs
  * because it is the one block whose subject is the passing of time.
  * @type {Readonly<Record<string, { start?: number, step?: number }>>}
@@ -437,6 +674,8 @@ const RENDERERS = Object.freeze({
   compare,
   ladder,
   links,
+  tradeoff,
+  picker,
 })
 
 /**

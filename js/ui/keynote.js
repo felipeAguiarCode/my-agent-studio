@@ -339,8 +339,10 @@ export function openKeynote(trackId) {
 
     /*
      * The dialog's own size, decided by the track rather than by this slide, so
-     * it never changes while someone is walking a deck. A track either has blocks
-     * throughout or not at all, which is what makes that safe.
+     * it never changes while someone is walking a deck. One slide carrying
+     * blocks is enough to buy the whole track the larger frame: the slides
+     * without them get a roomier stage, which costs nothing, and the alternative
+     * is a dialog that resizes under the reader mid-deck.
      */
     dialog.dataset.dense = String(track.slides.some((candidate) => candidate.blocks?.length))
     stage.dataset.layout = layout
@@ -448,6 +450,23 @@ export function openKeynote(trackId) {
 
   /* ------------------------------- input -------------------------------- */
 
+  /**
+   * A block that is a thing to use rather than a thing to read.
+   *
+   * Marked on the block root rather than on its controls, because the gap beside
+   * a dropdown and the blank half of a row are exactly where a near miss lands,
+   * and losing your place in the deck because you missed a control by three
+   * pixels is a worse outcome than a click that does nothing.
+   */
+  const INTERACTIVE = '[data-interactive="true"]'
+
+  /**
+   * Anything inside the stage that a click belongs to rather than to the deck.
+   * The first two are the closing slide's buttons and the sources list: without
+   * them a click would fire the action and move the slide at the same time.
+   */
+  const OWN_CLICK = `button, a, ${INTERACTIVE}`
+
   on(dialog, 'keydown', (event) => {
     const key = /** @type {KeyboardEvent} */ (event).key
 
@@ -462,6 +481,18 @@ export function openKeynote(trackId) {
       cards[target]?.focus()
       return
     }
+
+    /*
+     * A control that owns these keys keeps them.
+     *
+     * An open dropdown moves through its options on the arrows and jumps to the
+     * ends on Home and End. Without this, one press would pick another company
+     * *and* move the slide, which is the one outcome worse than either. The deck
+     * gets its arrows back as soon as focus leaves the block, which is a Tab
+     * away, and the buttons on the closing slide are deliberately not covered:
+     * they claim no keys, so the arrows still work while one is focused.
+     */
+    if (/** @type {HTMLElement} */ (event.target).closest(INTERACTIVE)) return
 
     if (key === 'ArrowRight' || key === 'PageDown') {
       event.preventDefault()
@@ -481,10 +512,7 @@ export function openKeynote(trackId) {
   // Clicking the stage advances; clicking the backdrop closes.
   on(stage, 'click', (event) => {
     if (mode !== 'track') return
-    // The closing slide's buttons and the sources list live inside the stage, so
-    // advancing on every click would fire their action and move the slide at the
-    // same time.
-    if (/** @type {HTMLElement} */ (event.target).closest('button, a')) return
+    if (/** @type {HTMLElement} */ (event.target).closest(OWN_CLICK)) return
     go(index + 1)
   })
 
@@ -493,11 +521,25 @@ export function openKeynote(trackId) {
   })
 
   let swipeStart = 0
+  /*
+   * Whether the gesture in progress is the deck's at all.
+   *
+   * Two things depend on it. A drag that starts on something interactive belongs
+   * to that control: the pointer leaving a chip means its own click never fires,
+   * so without this a slip off a chip would silently change the slide instead of
+   * doing nothing. And a gesture that started outside the stage has no business
+   * being measured against a clientX left over from some earlier one.
+   */
+  let swiping = false
+
   on(stage, 'pointerdown', (event) => {
+    swiping = !(/** @type {HTMLElement} */ (event.target).closest(OWN_CLICK))
     swipeStart = /** @type {PointerEvent} */ (event).clientX
   })
   on(stage, 'pointerup', (event) => {
-    if (mode !== 'track') return
+    const began = swiping
+    swiping = false
+    if (mode !== 'track' || !began) return
     const delta = /** @type {PointerEvent} */ (event).clientX - swipeStart
     if (Math.abs(delta) < SWIPE_THRESHOLD) return
     go(delta < 0 ? index + 1 : index - 1)

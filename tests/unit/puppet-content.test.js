@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PUPPET_STAGES } from '../../js/ui/puppet.js'
-import { AGENTIC_STAGES } from '../../js/ui/puppet-scenes.js'
+import { SCENE_STAGES } from '../../js/ui/puppet-scenes.js'
 import { hasIcon } from '../../js/icons.js'
 import { GLOSSARY } from '../../js/data/glossary.js'
 import { KEYNOTE } from '../../js/data/keynote.js'
@@ -35,6 +35,26 @@ function stringsIn(value) {
 }
 
 /**
+ * Every `iconName` a block carries, at any depth.
+ *
+ * By shape rather than per block type, which the earlier version of this did:
+ * it knew about `points` and `compare` and silently ignored every other kind, so
+ * a new block that named an icon was unchecked until it crashed a live deck.
+ *
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+function iconNamesIn(value) {
+  if (Array.isArray(value)) return value.flatMap(iconNamesIn)
+  if (value && typeof value === 'object') {
+    const named = /** @type {{ iconName?: unknown }} */ (value).iconName
+    const own = typeof named === 'string' ? [named] : []
+    return [...own, ...Object.values(value).flatMap(iconNamesIn)]
+  }
+  return []
+}
+
+/**
  * Both narratives name their figure by string. A typo would not throw: the
  * puppet would just come out as the default block of wood and nobody would
  * notice until a screenshot. These tests are what turn that into a failure.
@@ -53,21 +73,21 @@ describe('every figure named in content exists', () => {
 })
 
 /**
- * The agentic scenery is a separate module, so its stage names could drift away
- * from the union in ui/puppet.js without either file complaining. These two
- * assertions pin them together in both directions.
+ * The scenery is a separate module, so its stage names could drift away from the
+ * union in ui/puppet.js without either file complaining. These two assertions pin
+ * them together in both directions.
  */
-describe('the agentic scenery', () => {
-  it.each(AGENTIC_STAGES.map((stage) => [stage]))('%s is a declared stage', (stage) => {
+describe('the scenery', () => {
+  it.each(SCENE_STAGES.map((stage) => [stage]))('%s is a declared stage', (stage) => {
     expect(STAGE_NAMES).toContain(stage)
   })
 
-  it('is fully used by the track it was drawn for', () => {
+  it('is fully used by the decks', () => {
     /** @type {Set<string>} */
     const drawn = new Set(
       KEYNOTE_TRACKS.flatMap((track) => track.slides.map((slide) => String(slide.stage)))
     )
-    const unused = AGENTIC_STAGES.filter((stage) => !drawn.has(stage))
+    const unused = SCENE_STAGES.filter((stage) => !drawn.has(stage))
     expect(unused, 'scenes drawn but never shown').toEqual([])
   })
 })
@@ -161,15 +181,8 @@ describe('keynote', () => {
    */
   it('only names icons that exist', () => {
     for (const { track, slide } of ALL_SLIDES) {
-      for (const block of slide.blocks ?? []) {
-        /** @type {(string | undefined)[]} */
-        let named = []
-        if (block.type === 'points') named = block.items.map((item) => item.iconName)
-        if (block.type === 'compare') named = block.columns.map((column) => column.iconName)
-
-        for (const name of named.filter(Boolean)) {
-          expect(hasIcon(String(name)), `${track}/${slide.id}: ${name}`).toBe(true)
-        }
+      for (const name of iconNamesIn(slide.blocks ?? [])) {
+        expect(hasIcon(name), `${track}/${slide.id}: ${name}`).toBe(true)
       }
     }
   })

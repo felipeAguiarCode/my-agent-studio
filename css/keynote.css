@@ -191,7 +191,18 @@
   overflow: visible;
 }
 
-.keynote__stage[data-layout='center'] .keynote__copy {
+/*
+ * A measure, on every layout and not only on the centred ones.
+ *
+ * It used to be capped only where the copy is stacked under the figure, because
+ * elsewhere the dialog was narrow enough to do the job by itself. That stopped
+ * being true when the narrating track gained a slide with blocks and took the
+ * wider frame with it: at 1240px a two column slide gave the prose an 886px
+ * column, about 118 characters a line, which is roughly twice a comfortable
+ * measure. The cap is the thing that was actually wanted all along; the dialog
+ * width was only ever standing in for it.
+ */
+.keynote__copy {
   max-width: 62ch;
 }
 

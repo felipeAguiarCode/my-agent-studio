@@ -30,15 +30,16 @@ import { sceneFor } from './puppet-scenes.js'
  * string. A typo there would draw the fallback figure silently; the tests
  * compare against this list so it fails loudly instead.
  *
- * The second half of the list belongs to the agentic track and is drawn by
- * ui/puppet-scenes.js. It is spelled out here rather than spread in from that
- * module so this stays the one place a stage name is declared.
+ * The stages with scenery of their own are drawn by ui/puppet-scenes.js. They are
+ * spelled out here rather than spread in from that module so this stays the one
+ * place a stage name is declared.
  *
  * @type {ReadonlyArray<PuppetStage>}
  */
 export const PUPPET_STAGES = Object.freeze([
   'wood',
   'brain',
+  'neural',
   'tokens',
   'named',
   'purpose',
@@ -66,7 +67,7 @@ export const PUPPET_STAGES = Object.freeze([
 ])
 
 /**
- * @typedef {'wood' | 'brain' | 'tokens' | 'named' | 'purpose' | 'soul'
+ * @typedef {'wood' | 'brain' | 'neural' | 'tokens' | 'named' | 'purpose' | 'soul'
  *   | 'personality' | 'guardrails' | 'harness' | 'tools' | 'knowledge'
  *   | 'memory' | 'export' | 'boy' | 'stateless' | 'augmented' | 'workflow'
  *   | 'loop' | 'cycle' | 'decisions' | 'react' | 'gates' | 'chain'
@@ -84,11 +85,12 @@ const SPARK = '#4C6FE8'
 const REAL_BOY = new Set(['export', 'boy'])
 
 /**
- * Stages drawn before Gepeto put a hat on him. The two agentic ones are here
- * for the same reason as `wood` and `brain`: they are about the raw model, and a
- * hat would say someone had already started shaping it.
+ * Stages drawn before Gepeto put a hat on him. The three others are here for the
+ * same reason as `wood` and `brain`: they are about the raw model, and a hat
+ * would say someone had already started shaping it. On `neural` the hat would
+ * also be the first thing the zoom cropped off.
  */
-const BARE_HEAD = new Set(['wood', 'brain', 'stateless', 'augmented'])
+const BARE_HEAD = new Set(['wood', 'brain', 'neural', 'stateless', 'augmented'])
 
 /**
  * Stages where the marionette is still on strings.
@@ -119,6 +121,14 @@ const running = new WeakMap()
 
 /** Stages where the lie is showing. */
 const LYING = new Set(['guardrails', 'gates'])
+
+/**
+ * Stages that are a head and nothing else, drawn by ui/puppet-scenes.js.
+ *
+ * The body is not hidden on these, it is never built: there are no arms to swing
+ * and no feet to plant, so the idle loops below skip straight to a breathe.
+ */
+const HEAD_ONLY = new Set(['neural'])
 
 /**
  * The nose length per stage. Growing it on the Guard Rails slide is the whole
@@ -489,32 +499,12 @@ export function puppet(stage, size = 320) {
         ])
       : null
 
-  // Planted at the feet, so the whole body squashes downward instead of
-  // shrinking toward its middle.
-  const figure = pivot('100px 220px', [
-    legs,
-    armLeft,
-    armRight,
-    s('rect', {
-      x: 78,
-      y: 130,
-      width: 44,
-      height: 54,
-      rx: REAL_BOY.has(stage) ? 14 : 6,
-      fill: colors.body,
-    }),
-    heart,
-    head,
-    brain,
-    ...tokens,
-    cricket,
-    book,
-    openBook,
-  ])
-  figure.dataset.role = 'figure'
-
   /*
-   * The agentic scenery, if this stage has any.
+   * The scenery, if this stage has any.
+   *
+   * Built before the figure because a head-only stage has no figure of its own:
+   * the scene's drawing *is* the body there, and the assembly below needs it in
+   * hand.
    *
    * `figureTransform` is a static wrapper rather than a transform on `figure`
    * itself, because `figure` already carries the idle bob and the two would
@@ -530,6 +520,48 @@ export function puppet(stage, size = 320) {
     woodDark: WOOD_DARK,
     spark: SPARK,
   })
+
+  /*
+   * Head-only stages draw the scene's own head and nothing else.
+   *
+   * The alternative was to scale the real body up until the head filled the
+   * frame, and it does not work: `.puppet` is `overflow: visible` for the FLIP
+   * maths, so the legs would paint over the copy column, and the bob is a
+   * translate in the figure's own user space, so the same scale multiplies it
+   * until breathing reads as bouncing. A head drawn at the size it is wanted has
+   * neither problem.
+   *
+   * It is still the *figure*, not scenery beside one: it carries `data-role` and
+   * the idle below, because on that slide it is the thing that has to be alive.
+   */
+  const headOnly = HEAD_ONLY.has(stage)
+
+  // Planted at the feet, so the whole body squashes downward instead of
+  // shrinking toward its middle. A lone head has no feet, so it breathes around
+  // its own middle.
+  const figure = headOnly
+    ? pivot('100px 114px', [...(scene?.inFigure ?? [])])
+    : pivot('100px 220px', [
+        legs,
+        armLeft,
+        armRight,
+        s('rect', {
+          x: 78,
+          y: 130,
+          width: 44,
+          height: 54,
+          rx: REAL_BOY.has(stage) ? 14 : 6,
+          fill: colors.body,
+        }),
+        heart,
+        head,
+        brain,
+        ...tokens,
+        cricket,
+        book,
+        openBook,
+      ])
+  figure.dataset.role = 'figure'
 
   const body = scene?.figureTransform
     ? s('g', { transform: scene.figureTransform }, figure)
@@ -577,38 +609,58 @@ export function puppet(stage, size = 320) {
   // A real boy has more spring in him than a block of timber.
   const alive = REAL_BOY.has(stage)
 
-  idle(
-    svg,
-    figure,
-    [
-      { transform: 'translateY(0px) scale(1.025, 0.975)' },
-      { transform: `translateY(${alive ? -9 : -6}px) scale(0.985, 1.02)` },
-    ],
-    { duration: alive ? 620 : 780 }
-  )
+  if (headOnly) {
+    /*
+     * A breathe and a slow turn, and deliberately no translate.
+     *
+     * Everywhere else the idle lifts the figure a few pixels, which reads as
+     * breathing at the size a whole puppet is drawn. On a head that fills the
+     * frame the same few pixels read as a bounce. Scale and rotation mean the
+     * same thing at any size, so those are what a lone head gets.
+     */
+    idle(
+      svg,
+      figure,
+      [
+        { transform: 'scale(0.991) rotate(-1.3deg)' },
+        { transform: 'scale(1.013) rotate(1.3deg)' },
+      ],
+      { duration: 1900 }
+    )
+  } else {
+    idle(
+      svg,
+      figure,
+      [
+        { transform: 'translateY(0px) scale(1.025, 0.975)' },
+        { transform: `translateY(${alive ? -9 : -6}px) scale(0.985, 1.02)` },
+      ],
+      { duration: alive ? 620 : 780 }
+    )
 
-  idle(svg, head, [{ transform: 'rotate(-3deg)' }, { transform: 'rotate(3.5deg)' }], {
-    duration: 1300,
-    delay: -420,
-  })
+    idle(svg, head, [{ transform: 'rotate(-3deg)' }, { transform: 'rotate(3.5deg)' }], {
+      duration: 1300,
+      delay: -420,
+    })
 
-  idle(svg, armLeft, [{ transform: 'rotate(-10deg)' }, { transform: 'rotate(7deg)' }], {
-    duration: 1120,
-  })
+    idle(svg, armLeft, [{ transform: 'rotate(-10deg)' }, { transform: 'rotate(7deg)' }], {
+      duration: 1120,
+    })
 
-  idle(svg, armRight, [{ transform: 'rotate(9deg)' }, { transform: 'rotate(-6deg)' }], {
-    duration: 1240,
-    delay: -300,
-  })
+    idle(svg, armRight, [{ transform: 'rotate(9deg)' }, { transform: 'rotate(-6deg)' }], {
+      duration: 1240,
+      delay: -300,
+    })
 
-  idle(svg, legs, [{ transform: 'rotate(-1.8deg)' }, { transform: 'rotate(1.8deg)' }], {
-    duration: 1660,
-    delay: -600,
-  })
+    idle(svg, legs, [{ transform: 'rotate(-1.8deg)' }, { transform: 'rotate(1.8deg)' }], {
+      duration: 1660,
+      delay: -600,
+    })
 
-  idle(svg, strings, [{ transform: 'rotate(-1.2deg)' }, { transform: 'rotate(1.2deg)' }], {
-    duration: 2100,
-  })
+    idle(svg, strings, [{ transform: 'rotate(-1.2deg)' }, { transform: 'rotate(1.2deg)' }], {
+      duration: 2100,
+    })
+  }
 
   /*
    * The brain is not sitting there waiting: it is lowered into the head, settles,

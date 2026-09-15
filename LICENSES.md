@@ -44,3 +44,13 @@ fonte de interface do sistema operacional.
 O nome, o símbolo (orb em gradiente), os avatares e todo o restante da identidade
 visual do My Agent Studio são originais. Nenhum ativo, logotipo ou marca nominativa
 de terceiros é utilizado.
+
+O slide "Qual cérebro encaixar?" do keynote cita empresas e modelos de IA pelo
+nome (`js/data/llm-vendors.js`). É uso nominativo, em texto corrido, para
+identificar produtos de terceiros num material educativo: não há logotipo, marca
+figurativa, cor de marca nem tipografia de marca de ninguém. A descrição de uma
+linha de cada modelo é uma tradução da frase que a própria empresa publica na
+documentação dela, citada de forma curta e para fins de comparação, e cada
+prateleira indica a fonte de onde ela veio. Nenhuma das empresas
+citadas patrocina ou endossa este projeto, e a indicação de "mais indicado" é
+opinião de quem escreveu o material.

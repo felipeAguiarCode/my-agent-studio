@@ -320,11 +320,36 @@ faz o boneco do cartão voar para o palco: o FLIP é medido na figura do cartão
 então a escolha parece levantar o boneco de dentro dele. O botão **Trilhas** no
 rodapé faz o caminho de volta, com o mesmo morph invertido.
 
-**Meu primeiro agente** (12 slides) explica o que é um agente, o que é o LLM que
+**Meu primeiro agente** (14 slides) explica o que é um agente, o que é o LLM que
 serve de cérebro a ele e cada uma das nove etapas, usando a história do Pinóquio:
 de bloco de madeira a menino de verdade.
 
-**Sistemas agênticos** (13 slides) sobe um nível e conta o que separa um modelo
+Antes da Etapa 1 vêm três slides que respondem as perguntas que aparecem nessa
+ordem na cabeça de quem está começando: **o que é o cérebro** (o LLM), **qual
+cérebro encaixar** (a prateleira das sete empresas) e **por que isso não é uma
+automação**. O terceiro põe o mesmo pedido nas duas formas, "toda sexta envie a
+planilha" contra "toda sexta me conte como foram as vendas", numa caixa de cada
+lado, e lista o que cada um dá e o que cada um cobra. Entre as duas caixas corre
+um canal com um pulso descendo e setas que acendem apontando para os dois lados,
+que é a frase da legenda desenhada: é o mesmo pedido, e ele vai pelos dois
+caminhos. A conclusão é que a resposta certa quase sempre é a
+mais simples que resolve, e que muitas vezes ela não é um agente.
+
+O slide da prateleira é o único interativo do app inteiro. Depois de dizer que o
+cérebro vem pronto e que você só escolhe qual encaixar, ele abre a cabeça do
+boneco, mostra a rede lá dentro e responde a pergunta que vem em seguida: **qual
+encaixar**. Um dropdown com sete empresas, a prateleira de cada uma com uma linha
+dizendo para que serve cada modelo, e um marcado como o mais indicado. Essa linha
+é a descrição da própria empresa, traduzida e não reescrita: a da Anthropic é o
+texto que o `/model` do Claude Code mostra, e cada prateleira diz embaixo de onde
+veio a dela. Assim, quem abrir a documentação depois encontra a mesma frase. A
+sigla
+também é aberta ali, palavra por palavra: Large Language Model. A lista vive
+sozinha em `js/data/llm-vendors.js`, com a data da última conferida no rodapé do
+bloco, porque é o tipo de conteúdo que envelhece entre uma apresentação e a
+seguinte.
+
+**Sistemas agênticos** (14 slides) sobe um nível e conta o que separa um modelo
 que responde de um agente que executa: o modelo sem estado, o LLM aumentado, os
 workflows, o laço e quem decide parar, os quatro passos de cada iteração, as
 quatro decisões por turno, o ReAct, os guardrails nas três fronteiras e os três
@@ -344,17 +369,29 @@ próprios em `js/ui/puppet-scenes.js`: o trilho pintado, os três portões, a po
 de tábuas, a bancada, a bifurcação, a escada. As transições usam FLIP sobre a
 Web Animations API, então o efeito é idêntico em todos os navegadores.
 
-Os slides da segunda trilha carregam blocos estruturados
+Todos os slides da segunda trilha e dois da primeira carregam blocos estruturados
 (`js/ui/keynote-blocks.js`): tabela, traço ReAct, pseudocódigo do laço, barras de
-confiabilidade, comparação, escada e fontes. Cada um entra em cascata; o que
-repete para sempre é animação CSS, e não `element.animate()`, para que a regra
-global de `prefers-reduced-motion` alcance e nada fique preso invisível.
+confiabilidade, comparação, escada, fontes, o balanço de prós e contras e a
+prateleira de modelos. Cada um
+entra em cascata; o que repete para sempre é animação CSS, e não
+`element.animate()`, para que a regra global de `prefers-reduced-motion` alcance
+e nada fique preso invisível.
+
+A prateleira é o único bloco que responde ao clique, e por isso se marca com
+`data-interactive`. Essa marca resolve dois conflitos com o deck em volta. O
+palco avança o slide em qualquer clique que não seja num controle, então sem ela
+errar o dropdown por três pixels custaria o lugar na apresentação. E as setas do
+teclado navegam o deck, mas também são de quem está com a lista aberta: enquanto
+o foco está dentro do bloco, as setas e o Home/End ficam com o controle, e voltam
+para o deck assim que o foco sai, que é um Tab.
 
 Um slide que precisa de rolagem não é um slide, então os blocos ficam numa
 terceira coluna ao lado do texto, e não embaixo dele: **figura, prosa,
-estrutura**. A modal se dimensiona por trilha, não por slide (uma trilha tem
-blocos em todos os slides ou em nenhum, então nada redimensiona no meio do
-caminho): 1080x760 para a narrativa, 1240x880 para a agêntica. Nenhum dos 25
+estrutura**. A modal se dimensiona por trilha, não por slide, então nada
+redimensiona no meio do caminho: um único slide com blocos já compra o quadro
+maior para a trilha inteira, e hoje as duas usam 1240x880. Os slides sem blocos
+ganham com isso um palco mais folgado, e o texto continua com medida de leitura
+porque a coluna de prosa é limitada a 62ch em qualquer composição. Nenhum dos 28
 slides rola de 1024x700 para cima, e um teste e2e trava isso, porque a regressão
 aqui é editorial: ninguém quebra nada ao acrescentar duas frases num parágrafo, o
 deck só começa a rolar de novo. Abaixo de 1000px de largura tudo empilha numa

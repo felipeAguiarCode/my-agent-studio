@@ -18,8 +18,17 @@
  * word. The alternative, a head that already knew the words, put the language
  * inside the puppet, which is where the user's own configuration goes.
  *
+ * The shelf slide comes straight after it for the same reason. The LLM slide
+ * ends on "você escolhe qual encaixar", which is a promise the track owed an
+ * answer to and never paid: it is the first question anyone asks out loud, and
+ * leaving it for a search afterwards sends them to a vendor's marketing page
+ * instead of to a comparison. It is also the one slide here that is a thing to
+ * use rather than a thing to read.
+ *
  * Pure data. The presentation in ui/keynote.js decides how to render it.
  */
+
+import { LLM_VENDORS, VENDORS_VERIFIED_ON } from './llm-vendors.js'
 
 /**
  * @typedef {Object} KeynoteSlide
@@ -36,8 +45,11 @@
  *   Portuguese and explains the thing; the tag is what it is called out there.
  * @property {import('../agent/types.js').StepId} [step] The step this explains.
  * @property {ReadonlyArray<import('../ui/keynote-blocks.js').KeynoteBlock>} [blocks]
- *   Structured content under the lesson. This track has none: it narrates, and a
- *   table would interrupt it. The agentic track argues, and argues in tables.
+ *   Structured content beside the lesson. Almost none here: this track narrates,
+ *   and a table would interrupt it, where the agentic track argues and argues in
+ *   tables. The one exception is the shelf of models, which is not an argument
+ *   either. It is a list nobody can hold in their head, and the only slide in the
+ *   track that answers a question instead of telling a story.
  */
 
 /** @type {ReadonlyArray<KeynoteSlide>} */
@@ -63,6 +75,74 @@ export const KEYNOTE = Object.freeze([
       'Gepeto não ensinou o boneco a pensar. Ele abriu a cabeça de madeira e encaixou ali dentro um cérebro que já vinha pronto, sabendo falar de tudo e não sabendo nada sobre aquela oficina. O boneco continuou o mesmo pedaço de pau; o que mudou foi o que passou a morar dentro dele.',
     lesson:
       'Esse cérebro é o LLM, e a parte que mais surpreende quem começa é que ele não é seu. Você não o treina nem o ensina a escrever: ele chega pronto, com o que aprendeu de muito texto, e você escolhe qual encaixar. O que é seu é tudo em volta. O mesmo cérebro dentro de dois bonecos diferentes dá dois agentes diferentes, e a diferença não está no modelo, está no nome, no objetivo, nas regras e nas ferramentas que você vai definir nas nove etapas. É por isso que trocar de modelo raramente resolve um agente ruim.',
+  },
+  {
+    id: 'models',
+    term: 'Model selection',
+    stage: 'neural',
+    eyebrow: 'Ainda a matéria-prima',
+    title: 'Qual cérebro encaixar?',
+    story:
+      'Se Gepeto tivesse ido à loja comprar o cérebro, teria encontrado uma prateleira inteira. Cérebros de fabricantes diferentes, uns caros e demorados para pensar, outros baratos e rápidos no gatilho, e nenhum deles feito para aquela oficina.',
+    lesson:
+      'LLM é a sigla de Large Language Model, modelo grande de linguagem. Grande pelo tanto de texto que leu, de linguagem porque a única coisa que ele faz é calcular qual pedaço de texto vem depois, e modelo porque é um arquivo de números treinado uma vez e congelado. A escolha entre eles é de custo e de dificuldade da tarefa: o mais caro não conserta um agente mal definido, e o mais barato dá conta da maior parte do que você vai pedir.',
+    blocks: [
+      {
+        type: 'picker',
+        caption: 'Escolha a empresa e veja a prateleira dela.',
+        vendors: LLM_VENDORS,
+        footnote: `Prateleira conferida em ${VENDORS_VERIFIED_ON}. Muda rápido.`,
+      },
+    ],
+  },
+  {
+    id: 'automation',
+    term: 'Agent vs automation',
+    stage: 'crossroads',
+    eyebrow: 'A pergunta que vem antes',
+    title: 'Agente ou automação?',
+    story:
+      'Um trilho leva o vagão ao destino sem errar uma vez sequer, desde que alguém tenha assentado cada dormente antes. A raposa enganou o Pinóquio uma vez; na segunda, ele já sabia desviar. O trilho nunca aprendeu curva nenhuma.',
+    lesson:
+      'Automação percorre o caminho que você desenhou antes. Agente recebe o destino e escolhe o caminho na hora. A diferença não é qual dos dois é mais moderno, é quem decide os passos, e a resposta certa quase sempre é a mais simples que resolve. Se você consegue listar os passos de antemão, automação faz melhor, mais barato e sem surpresa. O agente só se paga quando o caminho depende do que aparecer no meio.',
+    blocks: [
+      {
+        type: 'tradeoff',
+        caption: 'O mesmo pedido, dos dois jeitos',
+        columns: [
+          {
+            title: 'Automação',
+            iconName: 'list-ordered',
+            example: '"Toda sexta às 9h, envie a planilha Vendas.xlsx para o meu chefe."',
+            pros: [
+              'Faz sempre igual, e dá para conferir antes de soltar',
+              'Custo e tempo são os mesmos toda vez',
+              'Quando quebra, quebra numa linha que dá para achar',
+            ],
+            cons: [
+              'Se o arquivo mudar de nome, para de funcionar',
+              'Não faz nada que não esteja escrito',
+              'Cada exceção nova vira mais uma regra para manter',
+            ],
+          },
+          {
+            title: 'Agente',
+            iconName: 'compass',
+            example: '"Toda sexta, me conte como foram as vendas da semana."',
+            pros: [
+              'Se vira quando o caminho muda debaixo dele',
+              'Entende o pedido, e não só o comando',
+              'Uma instrução cobre casos que você não listou',
+            ],
+            cons: [
+              'Duas execuções iguais podem não dar no mesmo',
+              'Custo e tempo só se conhecem no fim',
+              'Erra com confiança, e achar onde errou dá trabalho',
+            ],
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'identity',
