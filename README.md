@@ -407,6 +407,30 @@ com o Pinóquio e onde aquilo aparece numa tarde de uso real. As figuras e a
 animação são as mesmas do keynote, e o `harness` ganhou a cruzeta da marionete,
 que é exatamente o que ele é: o que transforma intenção em movimento.
 
+## A entrada da home
+
+A página inicial não aparece de uma vez: cada seção entra quando alcança a tela.
+O que já está visível no primeiro quadro entra em cascata, e a faixa de
+compatibilidade, os modelos e os agentes recentes entram conforme a rolagem. É
+um `IntersectionObserver` só (`js/ui/reveal.js`), e a animação é a mesma
+`playEnter` do keynote — nenhuma curva nova, nenhum keyframe novo.
+
+Cada bloco revela **uma vez**. Rolar de volta para cima não reanima nada, que é
+o comportamento que não incomoda em leitura repetida.
+
+Duas decisões valem registro, porque são a razão de o módulo ter o tamanho que
+tem. A primeira é que **nenhuma folha de estilo esconde conteúdo da home**: o
+`opacity: 0` inicial é estilo inline escrito pelo JS, e só depois de confirmar
+que o navegador tem `IntersectionObserver`, tem `element.animate()` e que
+ninguém pediu menos movimento. Sem JS, com JS quebrado ou em navegador antigo, a
+home nasce legível — e um temporizador devolve o conteúdo mesmo assim, se a
+revelação nunca chegar. É a mesma regra que mantém `view-enter` sem
+`animation-fill-mode` em `css/builder.css`.
+
+A segunda é que o documento não rola: `#app` ocupa a viewport e quem rola é
+`.page`. O observer resolve esse container no quadro seguinte à montagem, que é
+quando a árvore já está no documento.
+
 ## Acessibilidade
 
 Meta: WCAG 2.1 AA.
@@ -419,8 +443,9 @@ No keynote, no dicionário e na galeria de modelos, as setas ← → navegam,
 `Home`/`End` vão para as pontas e `Esc` fecha. Na galeria, as páginas fora de vista ficam `inert`, para
 o Tab não parar em um card que ninguém está vendo.
 
-Quem tem "reduzir movimento" ligado no sistema recebe os slides sem o morph e o
-boneco parado.
+Quem tem "reduzir movimento" ligado no sistema recebe os slides sem o morph, o
+boneco parado e a home inteira de uma vez, sem revelação por rolagem — nada
+chega a ser escondido.
 
 Atalhos: `Ctrl/Cmd + K` abre a busca.
 

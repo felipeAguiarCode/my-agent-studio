@@ -15,6 +15,7 @@ import { confirmDialog } from '../ui/dialog.js'
 import { showToast } from '../ui/toast.js'
 import { openKeynote } from '../ui/keynote.js'
 import { openNewAgentDialog } from '../ui/new-agent-dialog.js'
+import { revealOnScroll } from '../ui/reveal.js'
 
 const RECENT_LIMIT = 3
 
@@ -192,7 +193,53 @@ export function homeView() {
   )
 
   renderRecent()
-  const destroy = libraryStore.select((state) => state.agents, renderRecent)
+  const unsubscribe = libraryStore.select((state) => state.agents, renderRecent)
+
+  /*
+   * One query rather than a reference held at each call site, because the order
+   * is the whole point: querySelectorAll returns document order, which is
+   * reading order, which is the order the cascade has to follow. The `ref` prop
+   * would not — a child's h() is evaluated as an argument before its parent's,
+   * so refs fire inside out.
+   *
+   * It also reaches into templateGrid() and compatStrip() from the outside.
+   * Both are shared with other views, and the reveal is the landing page's
+   * alone, so neither component learns about it.
+   *
+   * `.home__recent` enters whole, not by item: renderRecent runs again on every
+   * library change, and revealing the items would make the list re-animate every
+   * time an agent is deleted.
+   *
+   * The ring is revealed instead of `.hero__art` around it because that wrapper
+   * carries a standing `transform: scale(0.62)` below 860px
+   * (css/builder.css:1445). playEnter animates transform, and a Web Animation
+   * replaces the CSS value for its whole run, so revealing the wrapper would pop
+   * the portrait to full size for 440ms and drop it back on every phone. The
+   * ring itself has no transform of its own, and its spin lives on a
+   * pseudo-element.
+   */
+  const stopReveal = revealOnScroll(
+    element.querySelectorAll(
+      [
+        '.hero__art .gradient-ring',
+        '.hero__title',
+        '.hero__subtitle',
+        '.hero__description',
+        '.hero__actions',
+        '.hero__privacy',
+        '.compat',
+        '.templates__header',
+        '.template-grid > li',
+        '.templates__more',
+        '.home__recent',
+      ].join(', ')
+    )
+  )
+
+  const destroy = () => {
+    stopReveal()
+    unsubscribe()
+  }
 
   return { element, destroy }
 }

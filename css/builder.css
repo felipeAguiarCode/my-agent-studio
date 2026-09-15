@@ -1694,9 +1694,15 @@
  * throttling, a background tab, an automation runtime — would leave the page
  * permanently invisible. Without it, the resting state is the visible one and
  * the animation is pure decoration on top.
+ *
+ * `.home` is absent on purpose. The landing page reveals section by section as
+ * each one reaches the screen (js/ui/reveal.js, wired in js/views/home.js), and
+ * lifting the whole block as well would be two animations saying the same thing
+ * over each other. The reveal there obeys the same rule this comment states, by
+ * hiding through an inline style JS can always take back rather than through a
+ * stylesheet.
  */
 .step-view,
-.home,
 .library,
 .teams,
 .team-office,
