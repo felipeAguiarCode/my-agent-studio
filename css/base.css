@@ -313,9 +313,9 @@ a:hover {
   background: transparent;
 }
 
-/* The Markdown preview sits on a tinted surface and reads better with a
+/* The Markdown scroll sits on a tinted surface and reads better with a
    slightly recessed track. */
-.preview__body::-webkit-scrollbar-track {
+.scroll__body::-webkit-scrollbar-track {
   background: var(--surface-secondary);
 }
 

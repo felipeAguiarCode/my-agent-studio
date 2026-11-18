@@ -23,9 +23,14 @@
   box-shadow: var(--shadow-lg);
 }
 
+/*
+ * No backdrop blur. The figure animates every frame, and a blurred backdrop is
+ * recomposited under it each time: on a machine without a GPU that alone took a
+ * slide from about 17ms a frame to 33. A slightly darker scrim does the same
+ * job of setting the dialog apart.
+ */
 .wiki::backdrop {
-  background: rgba(16, 16, 16, 0.55);
-  backdrop-filter: blur(4px);
+  background: rgba(16, 16, 16, 0.6);
 }
 
 .wiki__header {

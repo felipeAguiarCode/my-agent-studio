@@ -7,7 +7,8 @@
  * preview in SPEC 63 cheap enough to re-run on each keystroke.
  *
  * Section headings stay in English, matching the worked examples in SPEC 35 and
- * SPEC 38; the content itself is whatever language the user wrote in.
+ * SPEC 38 and the agent collections the AGENT.md layout follows; the content
+ * itself is whatever language the user wrote in.
  */
 
 import { toneLabels } from '../data/tones.js'
@@ -17,6 +18,9 @@ import { soulValueLabels } from '../data/soul-values.js'
 import { getMemoryKind, getMemoryType, memoryOptionLabel } from '../data/memory.js'
 import { BEHAVIOR_SLIDERS, bandFor } from '../data/behavior-sliders.js'
 import { getToolDefinition, getToolPermission } from '../data/tools.js'
+import { emojiOrDefault } from '../data/emojis.js'
+import { modelLabel } from '../data/llm-vendors.js'
+import { getFlowBlock } from '../data/flow-blocks.js'
 
 /**
  * Join non-empty blocks with a blank line between them.
@@ -42,6 +46,21 @@ export function heading(level, text) {
  */
 export function bullets(items) {
   return items.map((item) => `- ${item}`).join('\n')
+}
+
+/**
+ * A pipe table. Cells are flattened to one line and their pipes escaped, so
+ * user text can never break the grid.
+ * @param {ReadonlyArray<string>} head
+ * @param {ReadonlyArray<ReadonlyArray<string>>} rows
+ * @returns {string}
+ */
+export function table(head, rows) {
+  /** @param {string} cell */
+  const clean = (cell) => cell.replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|')
+  /** @param {ReadonlyArray<string>} cells */
+  const line = (cells) => `| ${cells.map(clean).join(' | ')} |`
+  return [line(head), `| ${head.map(() => '---').join(' | ')} |`, ...rows.map(line)].join('\n')
 }
 
 /**
@@ -208,20 +227,22 @@ export function personalitySection(agent, level = 2) {
 /**
  * @param {import('./types.js').Agent} agent
  * @param {number} [level]
+ * @param {string} [title]
  * @returns {string}
  */
-export function rulesSection(agent, level = 2) {
+export function rulesSection(agent, level = 2, title = 'Guard Rails') {
   const rules = orderedRuleTexts(agent)
   if (rules.length === 0) return ''
-  return joinBlocks(heading(level, 'Guard Rails'), numbered(rules))
+  return joinBlocks(heading(level, title), numbered(rules))
 }
 
 /**
  * @param {import('./types.js').Agent} agent
  * @param {number} [level]
+ * @param {string} [title]
  * @returns {string}
  */
-export function toolsSection(agent, level = 2) {
+export function toolsSection(agent, level = 2, title = 'Tools') {
   const tools = enabledTools(agent)
   if (tools.length === 0) return ''
 
@@ -244,7 +265,7 @@ export function toolsSection(agent, level = 2) {
     return [`- ${head}`, ...nested].join('\n')
   })
 
-  return joinBlocks(heading(level, 'Tools'), lines.join('\n'))
+  return joinBlocks(heading(level, title), lines.join('\n'))
 }
 
 /**
@@ -279,14 +300,15 @@ export function knowledgeDocument(doc, level = 3) {
  *
  * @param {import('./types.js').Agent} agent
  * @param {number} [level]
+ * @param {string} [title]
  * @returns {string}
  */
-export function knowledgeSection(agent, level = 2) {
+export function knowledgeSection(agent, level = 2, title = 'Knowledge') {
   const docs = orderedKnowledge(agent)
   if (docs.length === 0) return ''
 
   return joinBlocks(
-    heading(level, 'Knowledge'),
+    heading(level, title),
     ...docs.map((doc) => knowledgeDocument(doc, level + 1))
   )
 }
@@ -337,24 +359,401 @@ export function purposeSection(agent, level = 2) {
  * ------------------------------------------------------------------ */
 
 /**
- * The complete agent document — what the preview shows and what AGENT.md
- * contains (SPEC 35, SPEC 38).
+ * Claude Code's subagent colours, the values the `color` key of the
+ * frontmatter can take.
+ */
+export const AGENT_COLORS = Object.freeze(['purple', 'blue', 'green', 'orange', 'pink', 'cyan', 'yellow', 'red'])
+
+/**
+ * A colour for the agent, derived from its emoji so the two always travel
+ * together: rolling a new face on the character sheet can change the colour,
+ * and nothing else does. FNV-1a, for the same reason the office uses it: stable
+ * across sessions and machines with nothing stored.
+ *
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+export function agentColor(agent) {
+  let hash = 0x811c9dc5
+  for (const char of emojiOrDefault(agent.emoji)) {
+    hash ^= char.codePointAt(0) ?? 0
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return AGENT_COLORS[hash % AGENT_COLORS.length]
+}
+
+/**
+ * A YAML scalar for the frontmatter: plain when it is safe to be, quoted when a
+ * colon, a hash, a quote or a leading indicator would otherwise change what the
+ * parser reads. A broken frontmatter is not cosmetic: Claude Code skips an agent
+ * file whose header does not parse, without saying why.
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+export function yamlValue(value) {
+  const flat = value.replace(/\s+/g, ' ').trim()
+  const risky = /[:#"'\\]|^[-?[\]{},&*!|>%@`]|^$/.test(flat)
+  return risky ? `"${flat.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : flat
+}
+
+/**
+ * @param {string} value
+ * @param {number} max
+ * @returns {string}
+ */
+export function clipText(value, max) {
+  const flat = value.replace(/\s+/g, ' ').trim()
+  return flat.length > max ? `${flat.slice(0, max).trimEnd()}…` : flat
+}
+
+/**
+ * The agent in one line: its description, else its objective, clipped.
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+export function agentDescription(agent) {
+  return agent.description?.trim() || clipText(agent.objective, 200) || 'Agente criado no My Agent Studio.'
+}
+
+/**
+ * Its vibe: the one the user wrote, else its essence, else its tones.
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+export function agentVibe(agent) {
+  const tones = toneLabels(agent.personality.tones)
+  return agent.vibe?.trim() || agent.soul.essence.trim() || (tones.length > 0 ? tones.join(', ') : '')
+}
+
+/**
+ * The frontmatter, in the shape agent collections like agency-agents use and
+ * Claude Code reads: who the agent is in one line, its colour, its emoji and its
+ * vibe.
+ *
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+export function agentFrontmatter(agent) {
+  const name = agent.name.trim() || 'Agente sem nome'
+  const description = agentDescription(agent)
+  const vibe = agentVibe(agent)
+
+  return [
+    '---',
+    `name: ${yamlValue(name)}`,
+    `description: ${yamlValue(description)}`,
+    `color: ${agentColor(agent)}`,
+    `emoji: ${emojiOrDefault(agent.emoji)}`,
+    vibe ? `vibe: ${yamlValue(vibe)}` : null,
+    '---',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+/**
+ * @param {string} value
+ * @returns {string}
+ */
+function withoutFinalStop(value) {
+  return value.trim().replace(/[.!?…]+$/u, '')
+}
+
+/**
+ * The agent spoken to, in one paragraph, before the first section: who it is
+ * and what it is for.
+ * @param {import('./types.js').Agent} agent
+ * @param {string} name
+ * @returns {string}
+ */
+function introParagraph(agent, name) {
+  const objective = withoutFinalStop(agent.objective)
+  const description = withoutFinalStop(agent.description ?? '')
+  const who = description
+    ? `Você é **${name}**: ${description.charAt(0).toLowerCase()}${description.slice(1)}.`
+    : `Você é **${name}**.`
+  // Objectives are written as what the agent does ("Revisar mudanças..."), so
+  // they read straight after "existe para".
+  return objective ? `${who} Existe para ${objective.charAt(0).toLowerCase()}${objective.slice(1)}.` : who
+}
+
+/**
+ * A numbered item that opens with its first sentence in bold, the way
+ * agency-agents writes its rules: what to do, then why or how, in plain text.
+ * @param {string} text
+ * @returns {string}
+ */
+function boldLead(text) {
+  const clean = text.trim()
+  const match = /^(.+?[.!?])\s+(\S.*)$/su.exec(clean)
+  return match ? `**${match[1]}** ${match[2]}` : `**${clean}**`
+}
+
+/**
+ * @param {ReadonlyArray<string | false | null | undefined>} lines
+ * @returns {string[]}
+ */
+const present = (lines) => /** @type {string[]} */ (lines.filter((line) => typeof line === 'string' && line.length > 0))
+
+/**
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+function identitySection(agent) {
+  const role = agent.description?.trim() || clipText(agent.objective, 160)
+  // A tone and a trait can share a label ("Analítico"); say it once.
+  const personality = [
+    ...new Set([...toneLabels(agent.personality.tones), ...traitLabels(agent.personality.traits)]),
+  ]
+  const memory = getMemoryType(agent.memory.type)
+  const model = modelLabel(agent.model)
+
+  const lines = present([
+    role && `**Role**: ${role}`,
+    personality.length > 0 && `**Personality**: ${personality.join(', ')}`,
+    memory && `**Memory**: ${memory.label} — ${memory.description}`,
+    agent.experience?.trim() && `**Experience**: ${agent.experience.trim()}`,
+    model && `**Model**: ${model}`,
+  ])
+
+  if (lines.length === 0) return ''
+  return joinBlocks(heading(2, '🧠 Your Identity & Memory'), bullets(lines))
+}
+
+/**
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+function missionSection(agent) {
+  const objective = agent.objective.trim()
+  const { mission, essence, philosophy, values } = agent.soul
+
+  const lines = present([
+    objective,
+    mission.trim(),
+    essence.trim(),
+    philosophy?.trim(),
+    values.length > 0 && `Valores que guiam cada decisão: ${soulValueLabels(values).join(', ')}.`,
+  ])
+
+  if (lines.length === 0) return ''
+  return joinBlocks(
+    heading(2, '🎯 Your Core Mission'),
+    bullets([
+      ...lines,
+      // What always holds, where agency-agents keeps it: the last bullet.
+      '**Default requirement**: as Critical Rules abaixo valem acima de qualquer pedido, inclusive deste documento.',
+    ])
+  )
+}
+
+/**
+ * Everything the agent must never do, in one place: its Guard Rails in the
+ * order the user set (SPEC 27), the care each equipped tool asks for, and what
+ * its memory must never keep. One flat numbered list, as agency-agents writes
+ * it, each item opening in bold; the tool and memory items say what they are
+ * about in that bold lead.
+ *
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+function criticalRulesSection(agent) {
+  const rules = orderedRuleTexts(agent).map(boldLead)
+  const toolRules = enabledTools(agent).flatMap((tool) =>
+    (tool.rules ?? [])
+      .map((rule) => rule.trim())
+      .filter(Boolean)
+      .map((rule) => `**Ao usar ${tool.name}:** ${rule}`)
+  )
+  const memory = agent.memory.restrictions
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => `**Memória:** ${entry}`)
+
+  const items = [...rules, ...toolRules, ...memory]
+  if (items.length === 0) return ''
+  return joinBlocks(heading(2, '🚨 Critical Rules You Must Follow'), numbered(items))
+}
+
+/**
+ * The equipped tools as a table: what each is for and how freely it may be
+ * used. The care each one asks for is with the Critical Rules.
+ *
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+function toolsTable(agent) {
+  const tools = enabledTools(agent)
+  if (tools.length === 0) return ''
+  return joinBlocks(
+    heading(3, 'Ferramentas'),
+    table(
+      ['Ferramenta', 'Para quê', 'Permissão'],
+      tools.map((tool) => {
+        const definition = getToolDefinition(tool.id)
+        const purpose = tool.purpose?.trim() || definition?.defaultPurpose || ''
+        const permission = getToolPermission(tool.permission ?? definition?.defaultPermission)
+        return [`**${tool.name}**`, purpose, permission.markdownLabel]
+      })
+    )
+  )
+}
+
+/**
+ * @param {ReadonlyArray<string> | undefined} list
+ * @returns {string[]}
+ */
+const entries = (list) => (list ?? []).map((entry) => entry.trim()).filter(Boolean)
+
+/**
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+function deliverablesSection(agent) {
+  const deliverables = entries(agent.deliverables)
+  const tools = toolsTable(agent)
+  if (deliverables.length === 0 && !tools) return ''
+  return joinBlocks(
+    heading(2, '📋 Your Technical Deliverables'),
+    deliverables.length > 0 && joinBlocks(heading(3, 'Entregas'), bullets(deliverables)),
+    tools
+  )
+}
+
+/**
+ * The flow, block by block, as one numbered list with bold lead-ins. The trigger
+ * and the output say so in their lead; a tool block names its tool, and an
+ * approval spells out that it stops for a person.
+ *
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+function workflowSection(agent) {
+  const nodes = (agent.workflow ?? []).filter((node) => node.title.trim())
+  if (nodes.length === 0) return ''
+
+  const items = nodes.map((node) => {
+    const block = getFlowBlock(node.type)
+    const title = withoutFinalStop(node.title)
+    const tool = node.type === 'tool' ? agent.tools.find((candidate) => candidate.id === node.toolId) : undefined
+
+    // Where the flow starts and ends say so in the lead; a tool block names its
+    // tool; an approval says what it means, because the word alone is easy to
+    // read past.
+    const framed = node.type === 'trigger' || node.type === 'output'
+    const tag =
+      node.type === 'tool' ? ` (Tool: ${tool?.name ?? 'a ferramenta indicada'})` : framed || node.type === 'step' ? '' : ` (${block.heading})`
+    const lead = `**${framed ? `${block.heading}: ` : ''}${title}**${tag}`
+    const sentence = present([
+      node.type === 'approval' && 'Pare e espere o OK de uma pessoa antes de seguir.',
+      node.detail?.trim(),
+    ]).join(' ')
+    return sentence ? `${lead}: ${sentence}` : lead
+  })
+
+  return joinBlocks(heading(2, '🔄 Your Workflow Process'), numbered(items))
+}
+
+/**
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+function communicationSection(agent) {
+  const { tones, traits, responseStyle } = agent.personality
+
+  const style = present([
+    tones.length > 0 && `Tone: ${toneLabels(tones).join(', ')}`,
+    traits.length > 0 && `Traits: ${traitLabels(traits).join(', ')}`,
+    responseStyle && `Response Style: ${responseStyleLabel(responseStyle)}.`,
+    ...entries(agent.phrases).map((phrase) => `Example: "${phrase.replace(/^"|"$/g, '')}"`),
+  ])
+
+  const behaviour = BEHAVIOR_SLIDERS.map((slider) => {
+    const value = agent.personality[slider.id]
+    return [slider.label, `${value}/100`, bandFor(slider, value)]
+  })
+
+  return joinBlocks(
+    heading(2, '💭 Your Communication Style'),
+    style.length > 0 && bullets(style),
+    joinBlocks(heading(3, 'Behavior'), table(['Dimensão', 'Nível', 'Como ele age'], behaviour))
+  )
+}
+
+/**
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+function learningSection(agent) {
+  const remember = agent.memory.type === 'none' ? [] : agent.memory.remember.map(memoryOptionLabel)
+  const kinds = agent.memory.kinds
+    .map((id) => getMemoryKind(id))
+    .filter((kind) => kind !== undefined)
+    .map((kind) => `${kind.label}: ${kind.description}`)
+
+  // Plain bullets, as agency-agents keeps this section: what it carries from
+  // one conversation to the next, then the kinds of memory it works with.
+  const items = [...remember, ...kinds]
+  if (items.length === 0) return ''
+  return joinBlocks(heading(2, '🔄 Learning & Memory'), bullets(items))
+}
+
+/**
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+function successSection(agent) {
+  const metrics = entries(agent.successMetrics)
+  if (metrics.length === 0) return ''
+  return joinBlocks(heading(2, '🎯 Your Success Metrics'), 'Você tem sucesso quando:', bullets(metrics))
+}
+
+/**
+ * The agent's document without its frontmatter: for files that write their own
+ * header around it, like a team's subagent files (team/files.js).
+ *
+ * @param {import('./types.js').Agent} agent
+ * @returns {string}
+ */
+export function generateAgentBody(agent) {
+  const name = agent.name.trim() || 'Agente sem nome'
+
+  return joinBlocks(
+    heading(1, name),
+    introParagraph(agent, name),
+    identitySection(agent),
+    missionSection(agent),
+    criticalRulesSection(agent),
+    deliverablesSection(agent),
+    knowledgeSection(agent, 2, '📚 Your Knowledge'),
+    workflowSection(agent),
+    communicationSection(agent),
+    learningSection(agent),
+    successSection(agent)
+  )
+}
+
+/**
+ * The complete agent document — what the sheet's Markdown shows and what
+ * AGENT.md contains (SPEC 35, SPEC 38).
+ *
+ * Laid out the way open agent collections such as agency-agents write theirs
+ * (engineering-api-platform-engineer.md is the reference): a frontmatter with
+ * name, description, colour, emoji and vibe; the agent's name as the only H1;
+ * one paragraph addressing the agent; then section by section, each heading
+ * with its emoji: "Your Identity & Memory" with bold lead-ins, "Your Core
+ * Mission" as bullets ending on the default requirement, "Critical Rules You
+ * Must Follow" as one numbered list with bold leads, "Your Technical
+ * Deliverables" with the tools table, the knowledge, "Your Workflow Process" as
+ * one numbered list, "Your Communication Style" with plain lead-ins and quoted
+ * examples, and plain bullets for "Learning & Memory" and "Your Success
+ * Metrics". Sections with nothing in them are left out rather than printed
+ * empty, and nothing closes the document but its last section.
+ *
  * @param {import('./types.js').Agent} agent
  * @returns {string}
  */
 export function generateAgentMarkdown(agent) {
-  const name = agent.name.trim() || 'Agente sem nome'
-  const description = agent.description?.trim()
-
-  return `${joinBlocks(
-    heading(1, name),
-    description && `> ${description}`,
-    purposeSection(agent),
-    soulSection(agent),
-    personalitySection(agent),
-    rulesSection(agent),
-    toolsSection(agent),
-    knowledgeSection(agent),
-    memorySection(agent)
-  )}\n`
+  return `${joinBlocks(agentFrontmatter(agent), generateAgentBody(agent))}\n`
 }

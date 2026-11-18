@@ -13,6 +13,12 @@ import { logger } from '../lib/logger.js'
 import { trackEvent } from '../lib/analytics.js'
 import { createEmptyAgent, duplicateAgent } from '../agent/defaults.js'
 import { mergeToolCatalogue } from '../agent/tool-catalogue.js'
+import { getAvatar } from '../data/avatars.js'
+import { emojiOrDefault } from '../data/emojis.js'
+import { coerceModel } from '../data/llm-vendors.js'
+import { coerceFlow } from '../data/flow-blocks.js'
+import { LIMITS } from '../agent/validate.js'
+import { uuid } from '../lib/uuid.js'
 
 /**
  * @typedef {Object} LibraryState
@@ -77,6 +83,26 @@ export function reviveAgent(raw) {
     // Every agent saved before the Knowledge step existed has no such key, and
     // without this default the step would read `undefined.length` on open.
     knowledge: Array.isArray(record.knowledge) ? record.knowledge : base.knowledge,
+    // Agents from before the character classes carry the old single portrait,
+    // `friendly-bot`. Resolved here so the unknown id is not written back to
+    // storage, or out into config.json, on the next save.
+    avatarId: getAvatar(typeof record.avatarId === 'string' ? record.avatarId : undefined).id,
+    // Agents from before the emoji existed get the default face.
+    emoji: emojiOrDefault(record.emoji),
+    // Before the model choice existed there was none; a model that has since
+    // left the shelf also reads as not chosen.
+    model: coerceModel(record.model),
+    // Agents from before these lists existed have no such keys.
+    deliverables: Array.isArray(record.deliverables) ? record.deliverables : base.deliverables,
+    // The flow was briefly a list of strings; those come back as steps.
+    workflow: coerceFlow(record.workflow, {
+      titleMax: LIMITS.flowTitleMax,
+      detailMax: LIMITS.flowDetailMax,
+      max: LIMITS.maxFlowNodes,
+      newId: uuid,
+    }),
+    phrases: Array.isArray(record.phrases) ? record.phrases : base.phrases,
+    successMetrics: Array.isArray(record.successMetrics) ? record.successMetrics : base.successMetrics,
   }
 
   // The legacy key must not survive into the new record, or it would be written

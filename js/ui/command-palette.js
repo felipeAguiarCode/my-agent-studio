@@ -3,8 +3,9 @@
  * Command palette (SPEC 91, SPEC 83).
  *
  * SPEC 91 gives a binary choice: make the search field real, or remove it.
- * This makes it real — it searches the nine builder steps and every saved
- * agent, and activating a result actually navigates there.
+ * This makes it real — it searches the five missions of the creation journey
+ * (and the topics inside them) and every saved agent, and activating a result
+ * actually navigates there.
  *
  * Built on <dialog> for the focus trap, with aria-activedescendant so the
  * listbox selection is announced while focus stays in the text field.
@@ -12,7 +13,7 @@
 
 import { h, on, setChildren } from '../lib/dom.js'
 import { icon } from '../icons.js'
-import { STEPS } from '../data/steps.js'
+import { FINALE, MISSIONS, TOPICS } from '../data/journey.js'
 import { TEMPLATES } from '../data/templates.js'
 import { listAgents } from '../stores/library-store.js'
 import { listTeams } from '../stores/teams-store.js'
@@ -49,20 +50,26 @@ function buildItems() {
   const route = currentRoute()
   const inBuilder = route.name === 'new' || route.name === 'edit'
 
+  /*
+   * One entry per mission, hinted with the topics it holds, so typing "memória"
+   * still finds the mission that has the memory settings in it.
+   */
   /** @type {PaletteItem[]} */
-  const items = STEPS.map((step) => ({
-    id: `step:${step.id}`,
-    group: 'Etapas',
-    label: `${step.index}. ${step.label}`,
-    hint: step.hint,
-    icon: step.icon,
+  const items = [...MISSIONS, FINALE].map((stage) => ({
+    id: `mission:${stage.id}`,
+    group: 'Missões',
+    label: 'index' in stage ? `${stage.index}. ${stage.label}` : stage.label,
+    hint: TOPICS.filter((topic) => topic.mission === stage.id)
+      .map((topic) => topic.label)
+      .join(' · '),
+    icon: stage.icon,
     run: () => {
       if (inBuilder) {
-        setStep(step.id)
+        setStep(stage.id)
       } else {
         navigate('/studio/new')
-        // The builder mounts on the next tick; select the step once it exists.
-        requestAnimationFrame(() => setStep(step.id))
+        // The builder mounts on the next tick; select the mission once it exists.
+        requestAnimationFrame(() => setStep(stage.id))
       }
     },
   }))

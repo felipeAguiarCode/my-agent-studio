@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Step 3 — Soul (SPEC 20, 21, 59).
+ * Soul, in the mission Objetivo (SPEC 20, 21, 59).
  *
  * The three fields ask questions nobody has a ready answer for, so the base
  * souls come first: one click fills all of them from an archetype, and the user
@@ -26,10 +26,11 @@ import {
 } from '../stores/builder-store.js'
 import { traitChip } from '../ui/option-card.js'
 import { showToast } from '../ui/toast.js'
-import { emptyState, reactiveBlock, section, stepShell } from './step-shell.js'
+import { emptyState, reactiveBlock, section } from './step-shell.js'
+import { getTopic } from '../data/journey.js'
 
-/** @returns {import('./step-shell.js').StepView} */
-export function soulStep() {
+/** @returns {import('./step-shell.js').TopicView} */
+export function soulTopic() {
   const initial = builderStore.getState().agent.soul
   let started =
     initial.mission.trim().length > 0 ||
@@ -167,10 +168,14 @@ export function soulStep() {
 
   renderBody()
 
-  const element = stepShell(
-    'soul',
+  const sections = [
     section(
-      { title: 'Princípios', emoji: '❤️', description: 'O que deve orientar o agente quando ele precisar escolher.' },
+      {
+        title: 'Princípios',
+        emoji: '❤️',
+        description: 'O que deve orientar o agente quando ele precisar escolher.',
+        tooltip: getTopic('soul').tooltip,
+      },
       h('p', { class: 'helper' }, 'Comece de um arquétipo e ajuste depois.'),
       presets,
       body
@@ -182,8 +187,8 @@ export function soulStep() {
         description: 'Marque o que precisa estar sempre presente nas respostas dele.',
       },
       values.element
-    )
-  )
+    ),
+  ]
 
-  return { element, destroy: values.destroy }
+  return { sections, destroy: values.destroy }
 }

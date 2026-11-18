@@ -18,7 +18,7 @@
  */
 
 import { slugify } from '../lib/uuid.js'
-import { bullets, generateAgentMarkdown, heading, joinBlocks, numbered } from '../agent/markdown.js'
+import { bullets, generateAgentBody, heading, joinBlocks, numbered } from '../agent/markdown.js'
 import { generateConfigJson } from '../agent/files.js'
 import { activeLead } from './defaults.js'
 import { getTeamMode } from '../data/team-modes.js'
@@ -144,7 +144,7 @@ name: ${name}
 description: ${yamlString(summary)}
 ---
 
-${joinBlocks(generateAgentMarkdown(agent).trim(), role)}
+${joinBlocks(generateAgentBody(agent), role)}
 `
 }
 

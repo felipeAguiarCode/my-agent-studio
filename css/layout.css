@@ -1,8 +1,8 @@
 /*
- * App shell and the three-column builder (SPEC 12, 64).
+ * App shell and the two-column creation journey (SPEC 12, 64).
  *
- * One DOM tree serves every breakpoint: the preview becomes a tab below
- * 1024px and the step trail turns into a horizontal strip below 768px.
+ * One DOM tree serves every breakpoint: below 1024px the mission and the
+ * character sheet become two tabs, and the mission rail lies down into a row.
  */
 
 /*
@@ -154,61 +154,32 @@
 }
 
 /*
- * Both side panels collapse independently. The column widths are custom
- * properties so the grid can be driven by two data attributes instead of four
- * hand-written combinations, and so the width change is a single smooth
- * transition rather than a jump.
+ * Three columns: the mission rail, the mission, and the character sheet. The
+ * mission and the sheet scroll on their own, so the rail and the character stay
+ * in view while a long mission is read.
  */
 .builder {
-  --col-sidebar: var(--sidebar-width);
-  --col-preview: var(--preview-width);
-
   display: grid;
-  grid-template-columns: var(--col-sidebar) minmax(0, 1fr) var(--col-preview);
+  grid-template-columns: auto minmax(0, 1fr) var(--sheet-width);
   flex: 1;
   min-height: 0;
-  transition: grid-template-columns var(--duration-panel) var(--ease-out);
-}
-
-.builder[data-sidebar='collapsed'] {
-  --col-sidebar: var(--sidebar-rail);
-}
-
-.builder[data-preview='collapsed'] {
-  --col-preview: var(--preview-rail);
-}
-
-.sidebar {
-  border-right: 1px solid var(--border-subtle);
-  padding: var(--space-6) var(--space-4);
-  overflow-y: auto;
-  /* The rail is narrower than the labels it hides; clipping horizontally keeps
-     a scrollbar from appearing while the panel animates shut. */
-  overflow-x: hidden;
-  transition: padding var(--duration-panel) var(--ease-out);
-}
-
-.builder[data-sidebar='collapsed'] .sidebar {
-  padding-inline: var(--space-2);
+  background: var(--journey-bg);
 }
 
 .builder__content {
   min-width: 0;
   overflow-y: auto;
-  padding: var(--space-8) var(--space-8) var(--space-16);
+  padding: var(--space-6) var(--space-8) var(--space-16);
 }
 
 .builder__content:focus {
   outline: none;
 }
 
-.preview {
-  display: flex;
-  flex-direction: column;
+.sheet {
   min-width: 0;
-  border-left: 1px solid var(--border-subtle);
-  background: var(--surface-secondary);
-  overflow: hidden;
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-6) var(--space-12) 0;
 }
 
 .mobile-tabs {
@@ -219,7 +190,16 @@
 
 @media (max-width: 1023px) {
   .builder {
-    grid-template-columns: 200px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .builder[data-tab='sheet'] .mission-rail {
+    display: none;
+  }
+
+  .builder[data-tab='sheet'] {
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .mobile-tabs {
@@ -246,21 +226,16 @@
     background: var(--surface-muted);
   }
 
-  .builder[data-tab='builder'] .preview {
+  .builder[data-tab='mission'] .sheet {
     display: none;
   }
 
-  .builder[data-tab='preview'] .sidebar,
-  .builder[data-tab='preview'] .builder__content {
+  .builder[data-tab='sheet'] .builder__content {
     display: none;
   }
 
-  .builder[data-tab='preview'] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .builder[data-tab='preview'] .preview {
-    border-left: none;
+  .sheet {
+    padding: var(--space-5) var(--space-4) var(--space-12);
   }
 
   .header__search {
@@ -285,23 +260,8 @@
     display: none;
   }
 
-  .builder {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  /* The step trail becomes a horizontally scrolling strip (SPEC 64). */
-  .builder[data-tab='builder'] .sidebar {
-    display: block;
-    border-right: none;
-    border-bottom: 1px solid var(--border-subtle);
-    padding: var(--space-3) var(--space-4);
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-
   .builder__content {
-    padding: var(--space-6) var(--space-4) var(--space-12);
+    padding: var(--space-5) var(--space-4) var(--space-12);
   }
 
   .page {

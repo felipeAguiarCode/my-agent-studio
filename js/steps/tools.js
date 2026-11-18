@@ -1,16 +1,17 @@
 // @ts-check
 /**
- * Step 6 — Ferramentas (SPEC 29, 30).
+ * Ferramentas, the mission of the same name (SPEC 29, 30).
  *
- * Twenty-six tools do not fit in a flat grid, so the step is organised the way
- * someone actually looks for one: a search box, the six categories, and a switch
- * to show only what is already on. The filter lives *outside* the reactive block
- * on purpose — inside it, every keystroke would rebuild the input and throw the
- * caret away.
+ * Two jobs, kept apart on purpose. Choosing what the agent carries is a
+ * catalogue of compact cards, each one naming the products people know it as
+ * (GitHub, Slack, Gmail…), opening on the tools agents use most and searchable
+ * by any of those names. Configuring what it carries is a second section that
+ * lists only the equipped tools, each with its purpose, how freely it may be
+ * used and its usage notes. Mixing the two made every switched-on card grow into
+ * a form in the middle of the catalogue, and the catalogue stopped being one.
  *
- * Each tool that is on asks three things, in the order that matters: what it is
- * for, how much rope it gets, and what to watch out for. The permission is the
- * one a harness acts on, which is why it is not buried under a details toggle.
+ * Above the catalogue, the loadout: the tools equipped right now, one chip each,
+ * each a shortcut to its configuration.
  */
 
 import { h, on, setChildren } from '../lib/dom.js'
@@ -22,6 +23,7 @@ import {
   getToolCategory,
   getToolDefinition,
   getToolPermission,
+  FEATURED_TOOL_IDS,
 } from '../data/tools.js'
 import { LIMITS } from '../agent/validate.js'
 import {
@@ -32,14 +34,15 @@ import {
   toggleTool,
   updateTool,
 } from '../stores/builder-store.js'
-import { optionCard, wireRadioGroup } from '../ui/option-card.js'
+import { wireRadioGroup } from '../ui/option-card.js'
 import { customToolDialog } from '../ui/custom-tool-dialog.js'
 import { showToast } from '../ui/toast.js'
-import { emptyState, reactiveBlock, section, stepShell } from './step-shell.js'
+import { emptyState, reactiveBlock, section } from './step-shell.js'
 
 /**
- * Matches a tool against the search box: name, description and category label,
- * so "buscar" finds Web Search even though the word is not in its name.
+ * Matches a tool against the search box: name, description, the products it
+ * stands for and the category label, so "slack" finds the team chat and
+ * "buscar" finds Web Search even though neither word is in the name.
  *
  * @param {import('../agent/types.js').AgentTool} tool
  * @param {import('../data/tools.js').ToolDefinition | undefined} definition
@@ -49,53 +52,134 @@ import { emptyState, reactiveBlock, section, stepShell } from './step-shell.js'
 function matches(tool, definition, query) {
   if (!query) return true
   const category = definition ? getToolCategory(definition.category)?.label : 'Personalizadas'
-  return [tool.name, definition?.description ?? tool.description ?? '', category ?? '']
+  return [
+    tool.name,
+    definition?.description ?? tool.description ?? '',
+    ...(definition?.examples ?? []),
+    category ?? '',
+  ]
     .join(' ')
     .toLowerCase()
     .includes(query)
 }
 
 /**
- * How much rope the tool gets. Three cards rather than a select, for the same
- * reason as everywhere else in the builder: the options have to be readable
- * without opening anything.
+ * @param {import('../agent/types.js').AgentTool} tool
+ * @returns {string}
+ */
+const configId = (tool) => `tool-config-${tool.id}`
+
+/**
+ * One card of the catalogue: the tool, the products it stands for, and whether
+ * it is equipped. The whole card is the switch.
+ *
+ * @param {import('../agent/types.js').AgentTool} tool
+ * @param {import('../data/tools.js').ToolDefinition | undefined} definition
+ * @returns {HTMLElement}
+ */
+function toolTile(tool, definition) {
+  const examples = definition?.examples ?? []
+
+  return h(
+    'div',
+    { class: tool.custom ? 'tool-tile-wrap tool-tile-wrap--custom' : 'tool-tile-wrap' },
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'tool-tile',
+        role: 'checkbox',
+        'aria-checked': String(tool.enabled),
+        dataset: { focusKey: `tool-${tool.id}` },
+        onclick: () => toggleTool(tool.id),
+      },
+      h('span', { class: 'tool-tile__icon', 'aria-hidden': 'true' }, icon(/** @type {any} */ (definition?.icon ?? 'plug'), { size: 20 })),
+      h(
+        'span',
+        { class: 'tool-tile__text' },
+        h('span', { class: 'tool-tile__name' }, tool.name),
+        h(
+          'span',
+          { class: 'tool-tile__description' },
+          definition?.description ?? tool.description ?? 'Ferramenta declarada por você.'
+        ),
+        examples.length > 0 ? h('span', { class: 'tool-tile__examples' }, examples.join(' · ')) : null
+      ),
+      h(
+        'span',
+        { class: 'tool-tile__state', 'aria-hidden': 'true' },
+        icon(tool.enabled ? 'check' : 'plus', { size: 14 })
+      )
+    ),
+    // Only a custom tool can be deleted: a catalogue tool is simply switched
+    // off, and offering to remove it would suggest the catalogue shrinks.
+    tool.custom
+      ? h(
+          'button',
+          {
+            type: 'button',
+            class: 'tool-tile__remove',
+            'aria-label': `Remover ferramenta: ${tool.name}`,
+            title: 'Remover',
+            onclick: () => removeCustomTool(tool.id),
+          },
+          icon('trash-2', { size: 14 })
+        )
+      : null
+  )
+}
+
+/**
+ * How much rope the tool gets, as one compact segmented control: three radios
+ * side by side, each an icon and a word, with the longer explanation in the
+ * tooltip and in the line under the control.
  *
  * @param {import('../agent/types.js').AgentTool} tool
  * @returns {HTMLElement}
  */
 function permissionPicker(tool) {
-  const current = getToolPermission(
-    tool.permission ?? getToolDefinition(tool.id)?.defaultPermission
-  ).id
+  const current = getToolPermission(tool.permission ?? getToolDefinition(tool.id)?.defaultPermission)
 
   const group = h(
     'div',
-    { class: 'tool-permission', 'aria-label': `Permissão de ${tool.name}` },
+    { class: 'segmented', 'aria-label': `Permissão de ${tool.name}` },
     ...TOOL_PERMISSIONS.map((permission) =>
-      optionCard({
-        role: 'radio',
-        layout: 'row',
-        label: permission.label,
-        description: permission.description,
-        iconName: permission.icon,
-        focusKey: `toolperm-${tool.id}-${permission.id}`,
-        selected: permission.id === current,
-        onToggle: () => setToolPermission(tool.id, permission.id),
-      })
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'segmented__option',
+          role: 'radio',
+          'aria-checked': String(permission.id === current.id),
+          title: permission.description,
+          dataset: { focusKey: `toolperm-${tool.id}-${permission.id}` },
+          onclick: () => setToolPermission(tool.id, permission.id),
+        },
+        icon(/** @type {any} */ (permission.icon), { size: 14 }),
+        permission.label
+      )
     )
   )
   wireRadioGroup(group)
-  return group
+
+  return h(
+    'div',
+    { class: 'tool-row__permission' },
+    group,
+    h('p', { class: 'helper' }, current.description)
+  )
 }
 
 /**
- * Per-tool configuration, revealed only once the tool is on (SPEC 30).
+ * The configuration of one equipped tool (SPEC 30).
  * @param {import('../agent/types.js').AgentTool} tool
  * @param {import('../data/tools.js').ToolDefinition | undefined} definition
  * @returns {HTMLElement}
  */
-function toolConfig(tool, definition) {
+function toolRow(tool, definition) {
   const purposeId = `tool-purpose-${tool.id}`
+  const activeRules = tool.rules ?? []
+  const suggested = definition?.suggestedRules ?? []
 
   const purpose = h('input', {
     type: 'text',
@@ -110,16 +194,36 @@ function toolConfig(tool, definition) {
     },
   })
 
-  const activeRules = tool.rules ?? []
-  const suggested = definition?.suggestedRules ?? []
-
   return h(
     'div',
-    { class: 'tool-config' },
-    h('label', { class: 'field-label', htmlFor: purposeId }, 'Para que ele usa esta ferramenta?'),
-    purpose,
-    h('span', { class: 'helper' }, 'Quanta liberdade ela tem:'),
-    permissionPicker(tool),
+    { class: 'tool-cell', id: configId(tool), tabindex: '-1' },
+    h(
+      'div',
+      { class: 'tool-row__head' },
+      h('span', { class: 'tool-tile__icon', 'aria-hidden': 'true' }, icon(/** @type {any} */ (definition?.icon ?? 'plug'), { size: 18 })),
+      h('span', { class: 'tool-row__name' }, tool.name),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'link-button tool-row__unequip',
+          'aria-label': `Desequipar ${tool.name}`,
+          onclick: () => toggleTool(tool.id),
+        },
+        'Desequipar'
+      )
+    ),
+    h(
+      'div',
+      { class: 'tool-row__fields' },
+      h(
+        'div',
+        { class: 'tool-row__field' },
+        h('label', { class: 'field-label', htmlFor: purposeId }, 'Para que ele usa'),
+        purpose
+      ),
+      h('div', { class: 'tool-row__field' }, h('span', { class: 'field-label' }, 'Liberdade'), permissionPicker(tool))
+    ),
     suggested.length > 0
       ? h(
           'div',
@@ -139,15 +243,11 @@ function toolConfig(tool, definition) {
                   'aria-checked': String(selected),
                   dataset: { focusKey: `toolrule-${tool.id}-${rule}` },
                   onclick: () => {
-                    const next = selected
-                      ? activeRules.filter((entry) => entry !== rule)
-                      : [...activeRules, rule]
+                    const next = selected ? activeRules.filter((entry) => entry !== rule) : [...activeRules, rule]
                     updateTool(tool.id, { rules: next })
                   },
                 },
-                selected
-                  ? h('span', { class: 'chip__check', 'aria-hidden': 'true' }, icon('check', { size: 13 }))
-                  : null,
+                selected ? h('span', { class: 'chip__check', 'aria-hidden': 'true' }, icon('check', { size: 13 })) : null,
                 h('span', null, rule)
               )
             })
@@ -157,67 +257,24 @@ function toolConfig(tool, definition) {
   )
 }
 
-/**
- * @param {import('../agent/types.js').AgentTool} tool
- * @param {import('../data/tools.js').ToolDefinition | undefined} definition
- * @returns {HTMLElement}
- */
-function toolCell(tool, definition) {
-  return h(
-    'div',
-    {
-      class: tool.custom ? 'tool-cell tool-cell--custom' : 'tool-cell',
-      dataset: { enabled: String(tool.enabled) },
-    },
-    h(
-      'div',
-      { class: 'tool-cell__head' },
-      optionCard({
-        role: 'checkbox',
-        layout: 'row',
-        label: tool.name,
-        description: definition?.description ?? tool.description ?? 'Ferramenta declarada por você.',
-        iconName: definition?.icon ?? 'plug',
-        focusKey: `tool-${tool.id}`,
-        selected: tool.enabled,
-        onToggle: () => toggleTool(tool.id),
-      }),
-      // Only a custom tool can be deleted: a catalogue tool is simply switched
-      // off, and offering to remove it would suggest the catalogue shrinks.
-      tool.custom
-        ? h(
-            'button',
-            {
-              type: 'button',
-              class: 'tool-cell__remove',
-              'aria-label': `Remover ferramenta: ${tool.name}`,
-              title: 'Remover',
-              onclick: () => removeCustomTool(tool.id),
-            },
-            icon('trash-2', { size: 15 })
-          )
-        : null
-    ),
-    tool.enabled ? toolConfig(tool, definition) : null
-  )
-}
-
-/** @returns {import('./step-shell.js').StepView} */
-export function toolsStep() {
+/** @returns {import('./step-shell.js').TopicView} */
+export function toolsTopic() {
   const count = h('span')
 
   /* ------------------------------- filters ------------------------------ */
 
-  // Local to the step, not builder state: a filter is how someone is looking at
-  // the catalogue right now, not something the exported agent should carry.
+  // Local to the mission, not builder state: a filter is how someone is looking
+  // at the catalogue right now, not something the exported agent should carry.
   let query = ''
-  let category = 'all'
+  // Opens on the tools agents use most (data/tools.js); the full catalogue is
+  // one click away.
+  let category = 'featured'
   let onlyEnabled = false
 
   const search = h('input', {
     type: 'search',
     class: 'input tool-filters__search',
-    placeholder: 'Buscar ferramenta',
+    placeholder: 'Buscar por ferramenta ou produto (GitHub, Slack, Gmail…)',
     'aria-label': 'Buscar ferramenta',
     autocomplete: 'off',
   })
@@ -248,7 +305,7 @@ export function toolsStep() {
 
   const renderCategories = () => {
     /** @type {Array<{ id: string, label: string }>} */
-    const options = [{ id: 'all', label: 'Todas' }, ...TOOL_CATEGORIES]
+    const options = [{ id: 'featured', label: 'Principais' }, { id: 'all', label: 'Todas' }, ...TOOL_CATEGORIES]
     setChildren(
       categoryRow,
       ...options.map((option) =>
@@ -270,6 +327,48 @@ export function toolsStep() {
     )
   }
 
+  /* ------------------------------- loadout ------------------------------ */
+
+  /**
+   * The tools equipped right now, as chips. Each one jumps to its row in the
+   * configuration section.
+   * @param {HTMLElement} container
+   */
+  const renderLoadout = (container) => {
+    const equipped = builderStore.getState().agent.tools.filter((tool) => tool.enabled)
+    setChildren(
+      container,
+      h('span', { class: 'loadout__label' }, icon('package', { size: 14 }), `Equipadas (${equipped.length})`),
+      equipped.length === 0
+        ? h('span', { class: 'loadout__empty' }, 'Nenhuma ainda. Escolha abaixo o que ele leva.')
+        : h(
+            'ul',
+            { class: 'loadout__list' },
+            ...equipped.map((tool) =>
+              h(
+                'li',
+                null,
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'loadout__chip',
+                    title: `Configurar ${tool.name}`,
+                    onclick: () => {
+                      const row = document.getElementById(configId(tool))
+                      row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                      row?.focus({ preventScroll: true })
+                    },
+                  },
+                  icon(/** @type {any} */ (getToolDefinition(tool.id)?.icon ?? 'plug'), { size: 14 }),
+                  tool.name
+                )
+              )
+            )
+          )
+    )
+  }
+
   /* -------------------------------- grid -------------------------------- */
 
   /**
@@ -281,15 +380,17 @@ export function toolsStep() {
     const enabled = tools.filter((tool) => tool.enabled).length
     const needle = query.trim().toLowerCase()
 
-    setChildren(
-      count,
-      h('span', { class: 'count-badge' }, `${enabled} de ${tools.length} ativas`)
-    )
+    setChildren(count, h('span', { class: 'count-badge' }, `${enabled} de ${tools.length} ativas`))
 
     const visible = tools.filter((tool) => {
       const definition = getToolDefinition(tool.id)
       if (onlyEnabled && !tool.enabled) return false
-      if (category !== 'all') {
+      // A search looks through everything; "Principais" is where to start
+      // browsing, not a wall around the rest. Custom tools are always shown
+      // there: whoever added one meant to use it.
+      if (category === 'featured' && !needle) {
+        if (!tool.custom && !FEATURED_TOOL_IDS.includes(tool.id)) return false
+      } else if (category !== 'all' && category !== 'featured') {
         const own = tool.custom ? 'custom' : definition?.category
         if (own !== category) return false
       }
@@ -313,11 +414,7 @@ export function toolsStep() {
         'span',
         { class: 'tool-add__text' },
         h('span', { class: 'tool-add__label' }, 'Adicionar ferramenta'),
-        h(
-          'span',
-          { class: 'tool-add__description' },
-          'Um servidor MCP ou uma integração interna que não está no catálogo.'
-        )
+        h('span', { class: 'tool-add__description' }, 'Um servidor MCP ou uma integração interna que não está no catálogo.')
       )
     )
 
@@ -349,21 +446,14 @@ export function toolsStep() {
     /** @type {Array<{ id: string, label: string, description: string, tools: import('../agent/types.js').AgentTool[] }>} */
     const groups = []
     for (const definition of TOOL_CATEGORIES) {
-      const own = visible.filter(
-        (tool) => !tool.custom && getToolDefinition(tool.id)?.category === definition.id
-      )
+      const own = visible.filter((tool) => !tool.custom && getToolDefinition(tool.id)?.category === definition.id)
       if (own.length > 0) {
         groups.push({ id: definition.id, label: definition.label, description: definition.description, tools: own })
       }
     }
     const custom = visible.filter((tool) => tool.custom)
     if (custom.length > 0) {
-      groups.push({
-        id: 'custom',
-        label: 'Suas ferramentas',
-        description: 'Declaradas por você, fora do catálogo.',
-        tools: custom,
-      })
+      groups.push({ id: 'custom', label: 'Suas ferramentas', description: 'Declaradas por você, fora do catálogo.', tools: custom })
     }
 
     setChildren(
@@ -381,7 +471,7 @@ export function toolsStep() {
           h(
             'div',
             { class: 'tool-grid', role: 'group', 'aria-label': group.label },
-            ...group.tools.map((tool) => toolCell(tool, getToolDefinition(tool.id)))
+            ...group.tools.map((tool) => toolTile(tool, getToolDefinition(tool.id)))
           )
         )
       ),
@@ -389,20 +479,42 @@ export function toolsStep() {
     )
   }
 
-  const grid = reactiveBlock(
-    // Permission and the tool list itself belong in the key: without them,
-    // switching a permission or adding a custom tool would change state that
-    // nothing re-renders. Purpose is deliberately absent, so typing in it does
-    // not rebuild the input under the caret.
-    (state) =>
-      state.agent.tools
-        .map(
-          (tool) =>
-            `${tool.id}:${tool.enabled ? '1' : '0'}:${tool.permission ?? ''}:${(tool.rules ?? []).length}`
-        )
-        .join('|'),
-    renderGrid
-  )
+  /* ---------------------------- configuration --------------------------- */
+
+  /** @param {HTMLElement} container */
+  const renderConfig = (container) => {
+    const equipped = builderStore.getState().agent.tools.filter((tool) => tool.enabled)
+    if (equipped.length === 0) {
+      setChildren(
+        container,
+        emptyState({
+          iconName: 'wrench',
+          title: 'Nada para configurar ainda',
+          description: 'Equipe uma ferramenta no catálogo acima e ela aparece aqui.',
+        })
+      )
+      return
+    }
+    setChildren(
+      container,
+      h('div', { class: 'tool-rows' }, ...equipped.map((tool) => toolRow(tool, getToolDefinition(tool.id))))
+    )
+  }
+
+  // Permission and the tool list itself belong in the key: without them,
+  // switching a permission or adding a custom tool would change state that
+  // nothing re-renders. Purpose is deliberately absent, so typing in it does
+  // not rebuild the input under the caret.
+  /** @param {import('../stores/builder-store.js').BuilderState} state */
+  const toolsKey = (state) =>
+    state.agent.tools
+      .map((tool) => `${tool.id}:${tool.enabled ? '1' : '0'}:${tool.permission ?? ''}:${(tool.rules ?? []).length}`)
+      .join('|')
+
+  const loadout = reactiveBlock(toolsKey, renderLoadout)
+  loadout.element.classList.add('loadout')
+  const grid = reactiveBlock(toolsKey, renderGrid)
+  const config = reactiveBlock(toolsKey, renderConfig)
 
   const refresh = () => renderGrid(grid.element)
 
@@ -413,19 +525,34 @@ export function toolsStep() {
 
   renderCategories()
 
-  const element = stepShell(
-    'tools',
+  const sections = [
     section(
       {
         title: 'Ferramentas',
         emoji: '🧰',
-        description: `Isto declara o que seu agente espera ter disponível, e com quanta liberdade. São ${TOOLS.length} no catálogo, e você pode acrescentar as suas. O Agent Studio não conecta integrações reais.`,
+        description: `O que ele pode usar. São ${TOOLS.length} no catálogo, com os produtos que cada uma cobre, e você pode acrescentar as suas. O Agent Studio não conecta integrações reais: isto declara o que ele espera ter.`,
         aside: count,
       },
+      loadout.element,
       filters,
       grid.element
-    )
-  )
+    ),
+    section(
+      {
+        title: 'Configuração',
+        emoji: '🎛️',
+        description: 'Para cada ferramenta equipada: para que ele usa, com quanta liberdade e com que cuidados.',
+      },
+      config.element
+    ),
+  ]
 
-  return { element, destroy: grid.destroy }
+  return {
+    sections,
+    destroy: () => {
+      loadout.destroy()
+      grid.destroy()
+      config.destroy()
+    },
+  }
 }

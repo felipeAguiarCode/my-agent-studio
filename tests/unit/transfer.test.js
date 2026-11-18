@@ -143,6 +143,7 @@ describe('reading foreign shapes', () => {
     expect(agent.tools.filter((tool) => tool.enabled).map((tool) => tool.id)).toEqual([
       'web-search',
       'email',
+      'crm',
     ])
     expect(agent.personality.tones).toEqual(['consultative', 'direct', 'professional'])
   })

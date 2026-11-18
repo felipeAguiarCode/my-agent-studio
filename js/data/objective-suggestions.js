@@ -73,4 +73,18 @@ export const OBJECTIVE_SUGGESTIONS = Object.freeze([
     example:
       'Revisar textos e entregas apontando problemas concretos e sugerindo melhorias específicas.',
   },
+  {
+    id: 'automate',
+    label: 'Automatizar',
+    icon: 'zap',
+    example:
+      'Automatizar tarefas repetitivas do time, como triagem de pedidos, atualização de planilhas e envio de resumos, avisando sempre o que foi feito e pedindo confirmação antes de qualquer ação irreversível.',
+  },
+  {
+    id: 'variables',
+    label: 'Variáveis',
+    icon: 'list-tree',
+    example:
+      'Montar respostas e documentos a partir de variáveis como {{cliente}}, {{produto}} e {{prazo}}, perguntando pelo valor de cada uma que faltar antes de começar.',
+  },
 ])

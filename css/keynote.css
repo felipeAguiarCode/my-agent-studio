@@ -44,9 +44,14 @@
   height: min(880px, calc(100vh - 24px));
 }
 
+/*
+ * No backdrop blur. The figure animates every frame, and a blurred backdrop is
+ * recomposited under it each time: on a machine without a GPU that alone took a
+ * slide from about 17ms a frame to 33. A slightly darker scrim does the same
+ * job of setting the dialog apart.
+ */
 .keynote::backdrop {
-  background: rgba(16, 16, 16, 0.55);
-  backdrop-filter: blur(4px);
+  background: rgba(16, 16, 16, 0.6);
 }
 
 .keynote__close {
@@ -261,6 +266,259 @@
   justify-content: center;
 }
 
+/* ------------------------------- storybook ------------------------------ */
+
+/*
+ * The narrating track reads like a page of a storybook: the figure in a pool
+ * of light with its scenery around it, the tale in a bubble pointing up at it,
+ * and the lesson on a card of its own beside them. The look is the creation
+ * journey's: lavender ground, the journey purple, rounded white cards.
+ */
+.keynote[data-style='story'] .keynote__stage {
+  background:
+    radial-gradient(900px 420px at 12% 0%, #efe9ff, transparent 70%),
+    radial-gradient(700px 380px at 100% 100%, #fdf2f9, transparent 70%),
+    var(--journey-bg);
+}
+
+.keynote[data-style='story'] .keynote__art {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.keynote[data-style='story'] .keynote__art[data-bubble='true'] {
+  width: 320px;
+}
+
+/*
+ * Picture and words as one composition, centred in the dialog, rather than the
+ * copy taking whatever width is left and leaving the far side empty.
+ */
+.keynote[data-style='story'] .keynote__stage[data-blocks='false'] .keynote__copy {
+  max-width: 600px;
+}
+
+.keynote[data-style='story'] .keynote__stage[data-layout='left'][data-blocks='false'] {
+  grid-template-columns: auto minmax(0, 600px);
+  justify-content: center;
+  column-gap: var(--space-12);
+}
+
+.keynote[data-style='story'] .keynote__stage[data-layout='right'][data-blocks='false'] {
+  grid-template-columns: minmax(0, 600px) auto;
+  justify-content: center;
+  column-gap: var(--space-12);
+}
+
+/* The roomy dialog gets the larger type; smaller ones keep the base sizes. */
+@media (min-width: 1201px) {
+  .keynote[data-style='story'] .keynote__title {
+    font-size: 40px;
+  }
+
+  .keynote[data-style='story'] .keynote__story {
+    font-size: 16px;
+  }
+
+  .keynote[data-style='story'] .keynote__lesson {
+    font-size: 17px;
+    line-height: 1.6;
+  }
+
+  .keynote[data-style='story'] .keynote__point {
+    font-size: 14px;
+  }
+
+  .keynote[data-style='story'] .keynote__takeaway {
+    padding: 16px 20px 18px;
+  }
+}
+
+/* A pool of light under the figure, and a soft shadow where it stands. */
+.keynote__scene {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.keynote__scene::before {
+  content: '';
+  position: absolute;
+  inset: 6% -6% 2%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 46%, #ffffff 0, rgba(255, 255, 255, 0.9) 38%, rgba(116, 55, 239, 0.08) 66%, transparent 71%);
+}
+
+.keynote__scene::after {
+  content: '';
+  position: absolute;
+  bottom: 2%;
+  left: 18%;
+  right: 18%;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(52, 38, 125, 0.16), transparent 70%);
+}
+
+.keynote__scene .puppet {
+  position: relative;
+  z-index: 1;
+}
+
+/* The tale, told by the picture. */
+.keynote__bubble {
+  position: relative;
+  width: 100%;
+  padding: 12px 16px 14px;
+  border: 2px solid var(--journey-accent-line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(52, 38, 125, 0.1);
+  text-align: left;
+}
+
+.keynote__art .keynote__bubble::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: calc(50% - 9px);
+  width: 16px;
+  height: 16px;
+  border-left: 2px solid var(--journey-accent-line);
+  border-top: 2px solid var(--journey-accent-line);
+  background: var(--surface);
+  transform: rotate(45deg);
+}
+
+.keynote__copy .keynote__bubble {
+  margin-top: var(--space-3);
+  padding: 10px 14px 12px;
+}
+
+.keynote__bubble-label,
+.keynote__takeaway-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--journey-accent);
+}
+
+.keynote[data-style='story'] .keynote__story {
+  margin-top: 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.keynote__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--journey-accent-line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--journey-accent);
+  font-size: 11.5px;
+}
+
+.keynote__chip-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--journey-accent);
+  color: #fff;
+}
+
+/* The takeaway: what the story means for the agent being built. */
+.keynote__takeaway {
+  margin-top: var(--space-4);
+  padding: 12px 16px 14px;
+  border: 1px solid #ebe7f7;
+  border-left: 4px solid var(--journey-accent);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgba(76, 52, 160, 0.06);
+}
+
+.keynote[data-style='story'] .keynote__lesson {
+  margin-top: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+/* A definition to take away, set as a pull quote (slide.quote). */
+.keynote__quote {
+  position: relative;
+  margin: 2px 0 0;
+  padding-left: 26px;
+}
+
+.keynote__quote::before {
+  content: '\201C';
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 40px;
+  line-height: 1;
+  color: var(--journey-accent);
+}
+
+.keynote[data-style='story'] .keynote__quote .keynote__lesson {
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.keynote__points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keynote__point {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 5px;
+  border: 1px solid #ebe7f7;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.keynote__point-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--journey-accent-soft);
+  color: var(--journey-accent);
+}
+
+.keynote[data-style='story'] .keynote__cta {
+  justify-content: flex-start;
+}
+
+.keynote[data-style='story'] .keynote__dot[data-active='true'] {
+  background: var(--journey-accent);
+}
+
 /* -------------------------------- the menu ------------------------------- */
 
 .keynote__menu {
@@ -457,6 +715,10 @@
     height: 236px;
   }
 
+  .keynote[data-style='story'] .keynote__art[data-bubble='true'] {
+    width: 270px;
+  }
+
   .keynote__stage[data-layout='left'][data-blocks='true'],
   .keynote__stage[data-layout='right'][data-blocks='true'] {
     gap: var(--space-5);
@@ -492,12 +754,30 @@
   .keynote__stage[data-layout='right'] .keynote__art {
     order: 0;
   }
+
+  .keynote[data-style='story'] .keynote__art[data-bubble='true'] {
+    width: min(100%, 420px);
+  }
 }
 
 @media (max-width: 1040px) {
   .keynote__art .puppet {
     width: 156px;
     height: 188px;
+  }
+
+  .keynote[data-style='story'] .keynote__art[data-bubble='true'] {
+    width: 250px;
+  }
+
+  .keynote[data-style='story'] .keynote__story,
+  .keynote[data-style='story'] .keynote__lesson {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .keynote__takeaway {
+    margin-top: var(--space-3);
   }
 
   .keynote__title {

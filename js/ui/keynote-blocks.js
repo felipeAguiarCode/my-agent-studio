@@ -104,17 +104,28 @@ import { playEnter, prefersReducedMotion } from './flip.js'
  */
 
 /**
- * @typedef {Object} PickerBlock A rail of choices, and the shelf behind each one.
- * @property {'picker'} type
+ * @typedef {Object} AcronymBlock An acronym spelled out: each letter over the
+ *   word it stands for, and the translation underneath, small.
+ * @property {'acronym'} type
+ * @property {string} [caption]
+ * @property {ReadonlyArray<string>} words The words, in the original language.
+ * @property {string} lang Their language, for screen readers (`en`).
+ * @property {string} translation What they mean, in Portuguese.
+ */
+
+/**
+ * @typedef {Object} AssemblyBlock The production line: one brain per model of a
+ *   company on a belt, and the one clicked goes into the puppet's head.
+ * @property {'assembly'} type
  * @property {string} [caption]
  * @property {ReadonlyArray<import('../data/llm-vendors.js').Vendor>} vendors
- * @property {string} [footnote]
+ * @property {string} [vendor] The company the belt starts on, by id.
  */
 
 /**
  * @typedef {PointsBlock | TableBlock | FlowBlock | TraceBlock | MeterBlock
  *   | CompareBlock | LadderBlock | LinksBlock | TradeoffBlock
- *   | PickerBlock} KeynoteBlock
+ *   | AssemblyBlock | AcronymBlock} KeynoteBlock
  */
 
 /** How each kind of trace row is labelled and marked. */
@@ -536,71 +547,168 @@ function tradeoff(block) {
 }
 
 /**
- * The deck's one interactive block: a rail of choices, and the shelf behind the
- * one that is pressed.
+ * The production line.
  *
- * A plain labelled `<select>`. Seven companies as a row of chips wrapped onto
- * two lines and spent eighty pixels of a column that has better uses; a select
- * says the same thing in one line, and a list of named alternatives where one is
- * chosen is the control's whole job.
+ * A belt of brains, one per model of the chosen company, Anthropic first. A
+ * click fits that brain into the puppet: it flies from the belt to the empty
+ * socket in his head (ui/puppet.js, stage `assembly`) and lights up there in
+ * the company's colour. The dropdown changes the factory, and so the belt.
  *
- * `data-interactive` is what stops a click in here from also advancing the
- * slide, and what stops the deck from taking the arrow keys away from the open
- * dropdown. ui/keynote.js looks for it.
+ * The belt and the figure are drawn by different modules and meet only through
+ * the socket's `data-brain-slot` attribute, looked up inside the same dialog.
+ * Without a socket (the block rendered somewhere with no figure) the choice
+ * still shows and is still announced; there is just nothing to fly to.
  *
- * @param {PickerBlock} block
+ * The brains do not ride the belt: buttons that move are buttons nobody can
+ * click. The belt's surface moves under them instead.
+ *
+ * @param {AssemblyBlock} block
  * @returns {RenderedBlock}
  */
-function picker(block) {
-  let current = 0
+function assembly(block) {
+  let current = Math.max(0, block.vendors.findIndex((vendor) => vendor.id === block.vendor))
+  /** @type {string | null} */
+  let fitted = null
 
-  const shelf = h('div', { class: 'knote-picker__shelf' })
+  const brains = h('ul', { class: 'knote-line__brains' })
+  const status = h(
+    'p',
+    { class: 'knote-line__status', role: 'status', 'aria-live': 'polite' },
+    'Clique num cérebro para encaixar no boneco.'
+  )
+
   /*
-   * Its own live region. The dialog has one, but it is rewritten on every slide
-   * change, so anything announced through it here would be overwritten by the
-   * next arrow press. Changing shelves moves no focus, so without this the swap
-   * is silent.
+   * The figure is a sticker (ui/sticker.js): its white border and its shadow are
+   * copies of the drawing laid under it, so the socket is in the document three
+   * times. The drawing itself is the last; the copies go first.
    */
-  const spoken = h('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' })
+  /** @returns {Element[]} The socket and its copies, the drawing's own last. */
+  const sockets = () => [...(element.closest('dialog') ?? document).querySelectorAll('[data-brain-slot]')]
 
-  /** @returns {HTMLElement[]} The rows, so a repaint can cascade them. */
+  /**
+   * Light the brain up in the head, in the company's colour. The copies light up
+   * too, as silhouettes, so the brain gets the same white edge as the rest.
+   * @param {Element[]} slots
+   * @param {string} color
+   */
+  const light = (slots, color) => {
+    for (const slot of slots) {
+      if (!(slot instanceof SVGElement)) continue
+      slot.style.color = color
+      slot.querySelector('[data-brain-socket]')?.setAttribute('opacity', '0')
+      const network = slot.querySelector('[data-brain-network]')
+      if (!(network instanceof SVGElement)) continue
+      network.setAttribute('opacity', '1')
+      if (prefersReducedMotion()) continue
+      network.animate(
+        [
+          { transform: 'scale(0.4)', opacity: 0 },
+          { transform: 'scale(1.18)', opacity: 1, offset: 0.6 },
+          { transform: 'scale(1)', opacity: 1 },
+        ],
+        { duration: 460, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
+      )
+    }
+  }
+
+  /**
+   * Fly a copy of the clicked brain to the socket, then light it up there.
+   * @param {HTMLElement} from The brain's disc on the belt.
+   * @param {string} color
+   */
+  const fit = (from, color) => {
+    const slots = sockets()
+    const target = slots.at(-1)
+    if (!target || prefersReducedMotion()) {
+      light(slots, color)
+      return
+    }
+    const start = from.getBoundingClientRect()
+    const end = target.getBoundingClientRect()
+    // Inside the dialog, so it is drawn in the same top layer as the slide.
+    const host = element.closest('dialog') ?? document.body
+    const flyer = /** @type {HTMLElement} */ (from.cloneNode(true))
+    flyer.classList.add('knote-line__flyer')
+    Object.assign(flyer.style, {
+      left: `${start.left}px`,
+      top: `${start.top}px`,
+      width: `${start.width}px`,
+      height: `${start.height}px`,
+    })
+    host.append(flyer)
+    const dx = end.left + end.width / 2 - (start.left + start.width / 2)
+    const dy = end.top + end.height / 2 - (start.top + start.height / 2)
+    const animation = flyer.animate(
+      [
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        // Up and over, the way something tossed travels.
+        { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 90}px) scale(0.9) rotate(-12deg)`, opacity: 1, offset: 0.5 },
+        { transform: `translate(${dx}px, ${dy}px) scale(0.45) rotate(0deg)`, opacity: 0.9 },
+      ],
+      { duration: 620, easing: 'cubic-bezier(0.45, 0, 0.55, 1)' }
+    )
+    const done = () => {
+      flyer.remove()
+      light(slots, color)
+    }
+    animation.addEventListener('finish', done)
+    animation.addEventListener('cancel', done)
+  }
+
+  /** @returns {HTMLElement[]} The brains, so a repaint can cascade them. */
   function fill() {
     const vendor = block.vendors[current]
-
-    const rows = vendor.models.map((model) =>
-      h(
-        'li',
-        { class: 'knote-picker__model', dataset: { pick: String(Boolean(model.pick)) } },
-        h(
-          'span',
-          { class: 'knote-picker__head' },
-          h('span', { class: 'knote-picker__name' }, model.name),
-          model.pick
-            ? h(
-                'span',
-                { class: 'knote-picker__badge' },
-                h('span', { 'aria-hidden': 'true' }, icon('sparkles', { size: 12 })),
-                'mais indicado'
-              )
-            : null
-        ),
-        h('span', { class: 'knote-picker__use' }, model.use)
+    const items = vendor.models.map((model) => {
+      const key = `${vendor.id}/${model.name}`
+      const disc = h(
+        'span',
+        {
+          class: 'knote-line__disc',
+          'aria-hidden': 'true',
+          // A custom property needs setProperty: assigning it to `style` is a no-op.
+          ref: (/** @type {HTMLElement} */ el) => el.style.setProperty('--brain', vendor.color),
+        },
+        icon('brain', { size: 17 })
       )
-    )
-
-    setChildren(
-      shelf,
-      h('p', { class: 'knote-picker__note' }, vendor.note),
-      h('ul', { class: 'knote-picker__models' }, ...rows),
-      // Named per company, because the descriptions are theirs and not ours, and
-      // because it is the line that tells a reader where to go and check.
-      h('p', { class: 'knote-picker__source' }, `Descrições: ${vendor.source}`)
-    )
-
-    const pick = vendor.models.find((model) => model.pick)
-    spoken.textContent = `${vendor.name}: ${vendor.models.length} modelos. Mais indicado: ${pick?.name ?? 'nenhum'}.`
-
-    return rows
+      return h(
+        'li',
+        { class: 'knote-line__item' },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'knote-line__brain',
+            'aria-pressed': String(fitted === key),
+            onclick: (/** @type {MouseEvent} */ event) => {
+              fitted = key
+              for (const button of brains.querySelectorAll('.knote-line__brain')) {
+                button.setAttribute('aria-pressed', String(button === event.currentTarget))
+              }
+              status.textContent = `No boneco: ${model.name}, da ${vendor.name}.`
+              fit(disc, vendor.color)
+            },
+          },
+          disc,
+          h(
+            'span',
+            { class: 'knote-line__text' },
+            h('span', { class: 'knote-line__name' }, model.name),
+            h(
+              'span',
+              { class: 'knote-line__meta' },
+              h(
+                'span',
+                { class: 'knote-line__level', 'aria-hidden': 'true' },
+                ...[1, 2, 3, 4, 5].map((step) => h('span', { dataset: { on: String(step <= model.level) } }))
+              ),
+              model.pick ? h('span', { class: 'knote-line__pick' }, 'mais indicado') : null
+            )
+          )
+        )
+      )
+    })
+    setChildren(brains, ...items)
+    return items
   }
 
   const select = h(
@@ -611,47 +719,77 @@ function picker(block) {
         const chosen = Number(/** @type {HTMLSelectElement} */ (event.target).value)
         if (chosen === current) return
         current = chosen
-        /*
-         * No head start on a repaint. revealAll's default delay is 220ms and
-         * playEnter holds the node invisible for the whole of it, so the shelf
-         * would read as blank for a fifth of a second after every change, and as
-         * permanently blank to anyone moving through the list with the keyboard.
-         */
         revealAll(fill(), { start: 0, step: 45, distance: 8 })
       },
     },
-    // The index is the value: the shelf is picked by position, and nothing here
-    // needs to know that a company has an id.
-    ...block.vendors.map((vendor, index) =>
-      h('option', { value: String(index), selected: index === current }, vendor.name)
-    )
+    ...block.vendors.map((vendor, index) => h('option', { value: String(index), selected: index === current }, vendor.name))
   )
 
-  // Wrapping rather than `for` and an id: the association is structural, so
-  // there is no generated id to keep unique across two decks and a wiki.
   const field = h(
     'label',
     { class: 'knote-picker__field' },
     h('span', { class: 'knote-picker__label' }, 'Empresa'),
-    h('span', { class: 'knote-picker__control' }, select, h('span', { class: 'knote-picker__caret', 'aria-hidden': 'true' }, icon('chevron-down', { size: 15 })))
+    h(
+      'span',
+      { class: 'knote-picker__control' },
+      select,
+      h('span', { class: 'knote-picker__caret', 'aria-hidden': 'true' }, icon('chevron-down', { size: 15 }))
+    )
   )
 
-  // The first paint is not cascaded here: renderBlocks' own reveal() handles it
-  // when there is one, and on the slide-direct entry point there is none at all,
-  // which is exactly why the resting state has to be the correct one.
-  const rows = fill()
+  const items = fill()
+
+  const element = h(
+    'div',
+    { class: 'knote knote--assembly', dataset: { interactive: 'true' } },
+    caption(block.caption),
+    field,
+    h('div', { class: 'knote-line' }, h('div', { class: 'knote-line__belt', 'aria-hidden': 'true' }), brains),
+    status
+  )
+
+  return { element, steps: [field, ...items] }
+}
+
+/**
+ * An acronym, spelled out.
+ *
+ * Each initial is drawn large over its word, and the word repeats it in colour,
+ * so the eye goes from the letter to where it came from. The translation sits
+ * under the row, small and quiet: the English is what the reader will meet out
+ * there, the Portuguese is only so it makes sense.
+ *
+ * The big letters are decoration (aria-hidden); the words are read as one
+ * phrase, in their own language, followed by the translation.
+ *
+ * @param {AcronymBlock} block
+ * @returns {RenderedBlock}
+ */
+function acronym(block) {
+  const tiles = block.words.map((word) =>
+    h(
+      'span',
+      { class: 'knote-acronym__tile' },
+      h('span', { class: 'knote-acronym__letter', 'aria-hidden': 'true' }, word.charAt(0)),
+      h(
+        'span',
+        { class: 'knote-acronym__word' },
+        h('span', { class: 'knote-acronym__initial' }, word.charAt(0)),
+        word.slice(1)
+      )
+    )
+  )
+  const translation = h('p', { class: 'knote-acronym__translation' }, block.translation)
 
   return {
     element: h(
       'div',
-      { class: 'knote knote--picker', dataset: { interactive: 'true' } },
+      { class: 'knote knote--acronym' },
       caption(block.caption),
-      field,
-      shelf,
-      block.footnote ? h('p', { class: 'knote-picker__footnote' }, block.footnote) : null,
-      spoken
+      h('p', { class: 'knote-acronym__row', lang: block.lang }, ...tiles),
+      translation
     ),
-    steps: [field, ...rows],
+    steps: [...tiles, translation],
   }
 }
 
@@ -675,7 +813,8 @@ const RENDERERS = Object.freeze({
   ladder,
   links,
   tradeoff,
-  picker,
+  assembly,
+  acronym,
 })
 
 /**

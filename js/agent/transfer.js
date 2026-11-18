@@ -26,6 +26,18 @@ import { SOUL_VALUES } from '../data/soul-values.js'
 import { ALWAYS_MEMORY_KINDS, MEMORY_KINDS, MEMORY_REMEMBER_OPTIONS, MEMORY_TYPES } from '../data/memory.js'
 import { SLIDER_IDS } from '../data/behavior-sliders.js'
 import { AVATARS } from '../data/avatars.js'
+import { emojiOrDefault } from '../data/emojis.js'
+import { coerceModel } from '../data/llm-vendors.js'
+import { coerceFlow } from '../data/flow-blocks.js'
+import { uuid } from '../lib/uuid.js'
+
+/** Fresh ids on import, like every other id in an imported agent. */
+const FLOW_LIMITS = {
+  titleMax: LIMITS.flowTitleMax,
+  detailMax: LIMITS.flowDetailMax,
+  max: LIMITS.maxFlowNodes,
+  newId: uuid,
+}
 
 /** Identifies our own files, so an unrelated JSON can be rejected politely. */
 export const TRANSFER_KIND = 'my-agent-studio/agent'
@@ -84,6 +96,23 @@ function slider(value, fallback) {
  */
 function asRecord(value) {
   return typeof value === 'object' && value !== null ? /** @type {any} */ (value) : {}
+}
+
+/**
+ * A free-text list (deliverables, workflow, phrases, success metrics): strings
+ * only, trimmed, without duplicates, up to the ceiling.
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+function textList(value) {
+  if (!Array.isArray(value)) return []
+  return [
+    ...new Set(
+      value
+        .map((entry) => text(entry, LIMITS.listItemMax))
+        .filter(Boolean)
+    ),
+  ].slice(0, LIMITS.maxListItems)
 }
 
 /**
@@ -168,6 +197,14 @@ export function agentFromJson(raw) {
     description: text(record.description, LIMITS.descriptionMax),
     objective: text(record.objective, LIMITS.objectiveMax),
     avatarId: idsOf(AVATARS).has(avatarId) ? avatarId : base.avatarId,
+    emoji: emojiOrDefault(record.emoji),
+    model: coerceModel(record.model),
+    vibe: text(record.vibe, LIMITS.vibeMax),
+    experience: text(record.experience, LIMITS.experienceMax),
+    deliverables: textList(record.deliverables),
+    workflow: coerceFlow(record.workflow, FLOW_LIMITS),
+    phrases: textList(record.phrases),
+    successMetrics: textList(record.successMetrics),
     soul: {
       mission: text(soul.mission, LIMITS.soulFieldMax),
       essence: text(soul.essence, LIMITS.soulFieldMax),

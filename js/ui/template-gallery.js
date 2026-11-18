@@ -106,7 +106,7 @@ export function openTemplateGallery() {
         h(
           'p',
           { class: 'helper' },
-          `${TEMPLATES.length} agentes completos. Escolha um e o builder abre com as nove etapas já preenchidas.`
+          `${TEMPLATES.length} agentes completos. Escolha um e a criação abre com as cinco missões já preenchidas.`
         )
       ),
       h(

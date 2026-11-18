@@ -21,13 +21,31 @@ const MODEL_PAGES = Math.ceil(MODELS / 6)
  */
 
 /**
- * The rail states each step outright ("Etapa 5: Guard Rails. ..."), which is
- * what makes the icon-only navigation usable without sight.
+ * Which mission holds each part of an agent (js/data/journey.js). The tests
+ * still say where they are going by the part they want to touch.
+ * @type {Record<string, string>}
+ */
+const MISSION_OF = {
+  Nome: 'Identidade',
+  Objetivo: 'Objetivo',
+  Soul: 'Objetivo',
+  Conhecimento: 'Conhecimento',
+  Memória: 'Conhecimento',
+  Ferramentas: 'Ferramentas',
+  Personalidade: 'Comportamento',
+  'Guard Rails': 'Comportamento',
+}
+
+/**
+ * The mission rail states each mission outright ("Missão 5: Comportamento.
+ * ..."), which is what makes the icon-only navigation usable without sight.
  * @param {import('@playwright/test').Page} page
- * @param {string} label
+ * @param {string} label A part of the agent, or "Exportar" for the finale.
  */
 const step = (page, label) =>
-  page.getByRole('button', { name: new RegExp(`Etapa \\d+: ${label}\\.`) })
+  label === 'Exportar'
+    ? page.getByRole('button', { name: 'Exportar: fim da jornada' })
+    : page.getByRole('button', { name: new RegExp(`Missão \\d+: ${MISSION_OF[label] ?? label}\\.`) })
 
 /**
  * Tone cards and trait chips share labels, so each is scoped to its section.
@@ -84,7 +102,7 @@ test('builds an agent end to end and copies the Markdown (SPEC 72)', async ({
   await page.goto('/')
   await page.getByRole('button', { name: 'Criar novo agente' }).click()
   await page.getByRole('button', { name: /Começar do zero/ }).click()
-  await expect(page.getByRole('heading', { name: 'Como seu agente se chama?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Identidade do agente' })).toBeVisible()
 
   await page.getByLabel('Nome do agente').fill('Tutor de Inglês')
   await page.getByLabel('Descrição curta').fill('Ajuda a praticar inglês todos os dias.')
@@ -99,7 +117,7 @@ test('builds an agent end to end and copies the Markdown (SPEC 72)', async ({
   await step(page, 'Soul').click()
   await page.getByRole('button', { name: /Tutor Socrático/ }).click()
   await expect(page.getByText(/Soul Tutor Socrático aplicada/)).toBeVisible()
-  await expect(page.getByLabel('Missão')).toHaveValue(
+  await expect(page.getByLabel('Missão', { exact: true })).toHaveValue(
     'Fazer a pessoa sair sabendo explicar o assunto com as próprias palavras.'
   )
   await expect(trait(page, 'Empatia')).toHaveAttribute('aria-checked', 'true')
@@ -147,7 +165,7 @@ test('builds an agent end to end and copies the Markdown (SPEC 72)', async ({
   await expect(page.locator('.knowledge-editor__preview')).toContainText(
     'Elogie a tentativa primeiro.'
   )
-  await page.getByRole('button', { name: /Adicionar/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /Adicionar/ }).click()
   await expect(page.locator('.knowledge-doc')).toHaveCount(2)
   await expect(page.getByText('2/12')).toBeVisible()
 
@@ -156,30 +174,34 @@ test('builds an agent end to end and copies the Markdown (SPEC 72)', async ({
   await page.getByRole('radio', { name: /Memória persistente/ }).click()
   await trait(page, 'Lembrar preferências do usuário').click()
 
-  // --- preview reflects everything, live --------------------------------
-  // It starts collapsed, so the builder owns the full width until asked.
-  const preview = page.locator('.preview__body')
-  await expect(preview).toBeHidden()
-  await page.getByRole('button', { name: /Mostrar pré-visualização/ }).click()
+  // --- the sheet's Markdown reflects everything, live --------------------
+  // One quick action away, in a dialog, so the sheet leads with the character.
+  const preview = page.locator('.scroll__body')
+  await expect(preview).toHaveCount(0)
+  await page.getByRole('button', { name: 'Abrir o Markdown' }).click()
 
+  await expect(preview).toContainText('name: Tutor de Inglês')
   await expect(preview).toContainText('# Tutor de Inglês')
-  await expect(preview).toContainText('## Purpose')
+  await expect(preview).toContainText('## 🎯 Your Core Mission')
   await expect(preview).toContainText('Corrija erros sem constranger o aluno.')
   await expect(preview).toContainText('Web Search')
-  await expect(preview).toContainText('## Knowledge')
+  await expect(preview).toContainText('## 📚 Your Knowledge')
   await expect(preview).toContainText('### Correções gentis')
   await expect(preview).toContainText('Memória persistente')
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
 
   // --- copy the Markdown ------------------------------------------------
   await step(page, 'Exportar').click()
   await page.getByRole('button', { name: 'Copiar Markdown' }).click()
   await expect(page.getByText('Markdown copiado.')).toBeVisible()
 
-  const clipboard = await page.evaluate(() => navigator.clipboard.readText())
-  expect(clipboard).toContain('# Tutor de Inglês')
-  expect(clipboard).toContain('## Guard Rails')
+  // The system clipboard may hand line breaks back as CRLF (Windows).
+  const clipboard = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')
+  expect(clipboard).toContain('\n# Tutor de Inglês\n')
+  expect(clipboard).toContain('## 🚨 Critical Rules You Must Follow')
   expect(clipboard).toContain('Corrija erros sem constranger o aluno.')
-  expect(clipboard).toContain('## Knowledge')
+  expect(clipboard).toContain('## 📚 Your Knowledge')
   expect(clipboard).toContain('Elogie a tentativa primeiro.')
 })
 
@@ -241,11 +263,13 @@ test('the command palette navigates to a step (SPEC 91)', async ({ page }) => {
 
   const input = page.getByRole('combobox', { name: 'Buscar no estúdio' })
   await expect(input).toBeFocused()
-  // Accent-insensitive: "memoria" must find "Memória".
+  // Accent-insensitive: "memoria" must find the mission that holds "Memória".
   await input.fill('memoria')
   await page.keyboard.press('Enter')
 
-  await expect(page.getByRole('heading', { name: 'O que ele deve lembrar de você?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Equipe seu agente com conhecimento' })).toBeVisible()
+  // The memory settings are a section of that mission.
+  await expect(page.getByRole('button', { name: /Quanto ele deve lembrar/ })).toBeVisible()
 })
 
 test('export is gated until name and objective exist (SPEC 50)', async ({ page }) => {
@@ -253,7 +277,7 @@ test('export is gated until name and objective exist (SPEC 50)', async ({ page }
   await step(page, 'Exportar').click()
 
   await expect(page.getByText('Seu agente ainda não tem nome.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Baixar ZIP' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Baixar arquivo' })).toHaveCount(0)
 
   // The save file is not documentation, so the gate does not apply to it: a
   // half-filled agent is exactly what someone wants to carry elsewhere.
@@ -265,67 +289,70 @@ test('export is gated until name and objective exist (SPEC 50)', async ({ page }
   await page.getByLabel('O que este agente existe para fazer?').fill('Ter um objetivo.')
 
   await step(page, 'Exportar').click()
-  await expect(page.getByRole('button', { name: 'Baixar ZIP' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Baixar arquivo' })).toBeVisible()
 })
 
-test('downloads a real ZIP of the exported structure (SPEC 36)', async ({ page }) => {
+test('downloads one file, named for the tool it goes to (SPEC 36)', async ({ page }) => {
   await page.goto('/#/studio/new')
   await page.getByLabel('Nome do agente').fill('Agente Exportado')
   await step(page, 'Objetivo').click()
-  await page.getByLabel('O que este agente existe para fazer?').fill('Ser exportado em ZIP.')
+  await page.getByLabel('O que este agente existe para fazer?').fill('Ser exportado num arquivo só.')
 
   await step(page, 'Exportar').click()
+  await page.getByRole('radio', { name: /^Claude Code/ }).click()
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Baixar ZIP' }).click()
+  await page.getByRole('button', { name: 'Baixar arquivo' }).click()
   const download = await downloadPromise
 
-  expect(download.suggestedFilename()).toBe('agente-exportado.zip')
-  const stream = await download.createReadStream()
-  const chunks = []
-  for await (const chunk of stream) chunks.push(chunk)
-  const bytes = Buffer.concat(chunks)
-
-  // "PK\x03\x04" — a real archive, not an empty blob.
-  expect(bytes.subarray(0, 4).toString('latin1')).toBe('PK')
-  expect(bytes.length).toBeGreaterThan(200)
+  expect(download.suggestedFilename()).toBe('agente-exportado.md')
+  const { readFile } = await import('node:fs/promises')
+  const content = await readFile(await download.path(), 'utf8')
+  expect(content.startsWith('---\nname: agente-exportado\n')).toBe(true)
+  expect(content).toContain('\n# Agente Exportado\n')
 })
 
-test('both side panels collapse, remember the choice, and stay in sync', async ({ page }) => {
+test('a finished mission pays out XP and is marked done on the rail', async ({ page }) => {
   await page.goto('/#/studio/new')
 
-  // Defaults: preview closed, sidebar reduced to its icon rail.
-  await expect(page.locator('.builder')).toHaveAttribute('data-preview', 'collapsed')
-  await expect(page.locator('.builder')).toHaveAttribute('data-sidebar', 'collapsed')
-  await expect(page.locator('.preview__body')).toBeHidden()
+  const sheet = page.getByRole('complementary', { name: 'Ficha do personagem' })
+  await expect(step(page, 'Nome')).toHaveAccessibleName(/Missão 1: Identidade\. Em andamento/)
 
-  // The rail must not scroll sideways, and labels must be out of sight.
-  const rail = await page.evaluate(() => {
-    const el = document.querySelector('.sidebar')
-    const body = document.querySelector('.step__body')
-    if (!el) throw new Error('sidebar not found')
-    return {
-      overflows: el.scrollWidth > el.clientWidth,
-      labelVisible: body ? getComputedStyle(body).display !== 'none' : true,
-    }
-  })
-  expect(rail.overflows).toBe(false)
-  expect(rail.labelVisible).toBe(false)
+  await page.getByLabel('Nome do agente').fill('Tutor de IA')
+  await page.getByLabel('Descrição curta').fill('Seu mentor para aprender IA.')
+  // The brain is the last objective of the first mission.
+  await page.getByRole('radio', { name: 'Anthropic' }).click()
+  await page.getByRole('radio', { name: /^Claude Sonnet 5.5/ }).click()
 
-  await page.getByRole('button', { name: /Expandir menu/ }).click()
-  await page.getByRole('button', { name: /Mostrar pré-visualização/ }).click()
-  await expect(page.locator('.builder')).toHaveAttribute('data-sidebar', 'expanded')
-  await expect(page.locator('.preview__body')).toBeVisible()
+  await expect(page.getByText('Missão Identidade concluída! +100 XP')).toBeVisible()
+  await expect(step(page, 'Nome')).toHaveAccessibleName(/Missão 1: Identidade\. Concluída/)
 
-  // Both choices survive a reload.
-  await page.reload()
-  await expect(page.locator('.builder')).toHaveAttribute('data-sidebar', 'expanded')
-  await expect(page.locator('.builder')).toHaveAttribute('data-preview', 'expanded')
+  // The character introduces itself with what it has been given.
+  await expect(sheet.locator('.sheet__speech')).toContainText('Olá! Eu sou Tutor de IA.')
+})
+
+test('the dice rolls a new emoji, and the emoji goes into the Markdown', async ({ page }) => {
+  await page.goto('/#/studio/new')
+  await page.getByLabel('Nome do agente').fill('Sorteado')
+
+  const face = page.locator('.sheet__emoji')
+  await expect(face).toHaveText('🤖')
+  await page.getByRole('button', { name: 'Sortear outro emoji' }).click()
+  await expect(face).not.toHaveText('🤖')
+  const rolled = (await face.textContent()) ?? ''
+
+  await page.getByRole('button', { name: 'Abrir o Markdown' }).click()
+  await expect(page.locator('.scroll__body')).toContainText(`emoji: ${rolled}`)
+  await page.keyboard.press('Escape')
+
+  // And it is the face the agent wears on its card in the library.
+  await page.goto('/#/studio')
+  await expect(page.locator('.agent-card', { hasText: 'Sorteado' }).locator('.avatar-art')).toHaveText(rolled)
 })
 
 test('sections start open and collapse on demand', async ({ page }) => {
   await page.goto('/#/studio/new')
 
-  const identity = page.getByRole('button', { name: /Identidade/ })
+  const identity = page.getByRole('button', { name: 'Identidade', exact: true })
   await expect(identity).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByLabel('Nome do agente')).toBeVisible()
 
@@ -350,7 +377,7 @@ test('a template fills in every step, not just the header', async ({ page }) => 
 
   // Soul
   await step(page, 'Soul').click()
-  await expect(page.getByLabel('Missão')).not.toHaveValue('')
+  await expect(page.getByLabel('Missão', { exact: true })).not.toHaveValue('')
   await expect(page.getByLabel('Essência')).not.toHaveValue('')
 
   // Personality
@@ -402,7 +429,7 @@ test('every template opens a valid agent and exports', async ({ page }) => {
 
     await step(page, 'Exportar').click()
     // No blockers means name and objective both arrived filled (SPEC 50).
-    await expect(page.getByRole('button', { name: 'Baixar ZIP' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Baixar arquivo' })).toBeVisible()
     await expect(page.getByText('Falta pouco para exportar')).toHaveCount(0)
   }
 })
@@ -414,7 +441,7 @@ test('a template does not destroy an unnamed draft', async ({ page }) => {
   await page
     .getByLabel('O que este agente existe para fazer?')
     .fill('Rascunho que não pode ser perdido.')
-  await expect(page.locator('.save-status')).toContainText('Salvo automaticamente')
+  await expect(page.locator('.save-status')).toContainText('Rascunho salvo')
 
   // Pick a template, which is named and so gets promoted to the library.
   await page.goto('/')
@@ -481,8 +508,9 @@ test('the gallery deals every model out in pages', async ({ page }) => {
   await expect(page.locator('.gallery__counter')).toHaveText(`${MODEL_PAGES} / ${MODEL_PAGES}`)
   await expect(gallery.getByRole('button', { name: 'Próximos modelos' })).toBeDisabled()
 
-  // The Instagram-minded ones live on the last page.
-  await expect(gallery.getByRole('button', { name: /modelo Ideias de Reels/ })).toBeVisible()
+  // The newest ones live on the last page.
+  const newest = TEMPLATES[TEMPLATES.length - 1].label
+  await expect(gallery.getByRole('button', { name: new RegExp(`modelo ${newest}`) })).toBeVisible()
 
   // Off-screen pages are inert, so Tab cannot reach a card nobody can see.
   await expect(page.locator('.gallery__page').first()).toHaveAttribute('aria-hidden', 'true')
@@ -502,11 +530,16 @@ test('the tools step is searchable, grouped, and takes a tool of your own', asyn
 
   // Four of the template's tools are on, out of the whole catalogue.
   await expect(page.locator('.count-badge')).toHaveText('4 de 26 ativas')
+
+  // It opens on the tools agents use most; "Todas" is the whole catalogue.
+  await expect(page.getByRole('button', { name: 'Principais' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Todas' }).click()
   await expect(page.locator('.tool-group')).toHaveCount(6)
 
   // Search reaches the description and the category name, not just the title.
   await page.getByLabel('Buscar ferramenta').fill('git')
-  await expect(page.getByRole('checkbox', { name: /Git/ })).toBeVisible()
+  // "Git" is also in other cards' products (GitHub Issues, GitHub Actions).
+  await expect(page.getByRole('checkbox', { name: /^Git / })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: /Web Search/ })).toHaveCount(0)
 
   await page.getByLabel('Buscar ferramenta').fill('nada que exista')
@@ -542,11 +575,12 @@ test('the tools step is searchable, grouped, and takes a tool of your own', asyn
   await expect(page.locator('.count-badge')).toHaveText('5 de 27 ativas')
   await expect(page.getByRole('checkbox', { name: /Servidor MCP do time/ })).toBeVisible()
 
-  // Both reach the document. (The preview starts collapsed.)
-  await page.getByRole('button', { name: /Mostrar pré-visualização/ }).click()
-  const preview = page.locator('.preview__body')
+  // Both reach the document.
+  await page.getByRole('button', { name: 'Abrir o Markdown' }).click()
+  const preview = page.locator('.scroll__body')
   await expect(preview).toContainText('Servidor MCP do time')
-  await expect(preview).toContainText('Permissão: somente leitura')
+  await expect(preview).toContainText(/\| \*\*Terminal\*\* \|[^|]+\| somente leitura \|/)
+  await page.keyboard.press('Escape')
 
   // A catalogue tool cannot be deleted; a custom one can.
   await expect(page.getByRole('button', { name: 'Remover ferramenta: Terminal' })).toHaveCount(0)
@@ -554,43 +588,38 @@ test('the tools step is searchable, grouped, and takes a tool of your own', asyn
   await expect(page.locator('.count-badge')).toHaveText('4 de 26 ativas')
 })
 
-test('the export step separates prompts from kits', async ({ page, context }) => {
+test('the finale adapts the single file to the tool it goes to', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
 
   await page.goto('/#/studio/new/sales-email')
   await step(page, 'Exportar').click()
 
-  // Three families, each its own radiogroup.
-  await expect(page.locator('.preset-family')).toHaveCount(3)
-  await expect(page.getByRole('heading', { name: 'Prompt de criação' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Documento único' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Kit para ferramentas' })).toBeVisible()
+  // One radiogroup of tools, starting on the file for any AI.
+  const tools = page.getByRole('radiogroup', { name: 'Ferramenta' })
+  await expect(tools.getByRole('radio')).toHaveCount(9)
+  await expect(tools.getByRole('radio', { name: /^Qualquer IA/ })).toHaveAttribute('aria-checked', 'true')
+  const where = page.locator('.target-file__path code')
+  const file = page.getByLabel('Conteúdo do arquivo')
+  await expect(where).toHaveText('redator-de-e-mails-de-vendas.md')
+  await expect(file).toContainText('name: Redator de E-mails de Vendas')
+  await expect(file).toContainText('emoji: 📧')
 
-  // A kit is a folder, and offers a ZIP.
-  await expect(page.getByRole('button', { name: 'Baixar ZIP' })).toBeVisible()
+  // Claude Code: a subagent, in its folder, with its name in kebab case.
+  await tools.getByRole('radio', { name: /^Claude Code/ }).click()
+  await expect(where).toHaveText('.claude/agents/redator-de-e-mails-de-vendas.md')
+  await expect(file).toContainText('name: redator-de-e-mails-de-vendas')
 
-  // A prompt is one file, and offers what someone came for: copying it.
-  await page.getByRole('radio', { name: /Prompt para Claude Code/ }).click()
-  await expect(page.getByRole('button', { name: 'Baixar ZIP' })).toHaveCount(0)
-  await expect(page.locator('.export-hint')).toContainText('conversa nova do Claude Code')
-  await expect(page.locator('.tree__file--single')).toHaveText('prompt-claude-code.md')
+  // Gemini CLI refuses unknown fields, so the emoji leaves the header.
+  await tools.getByRole('radio', { name: /^Gemini CLI/ }).click()
+  await expect(where).toHaveText('.gemini/agents/redator-de-e-mails-de-vendas.md')
+  await expect(file).not.toContainText('emoji:')
 
-  await page.getByRole('button', { name: 'Copiar prompt' }).click()
-  const prompt = await page.evaluate(() => navigator.clipboard.readText())
-  expect(prompt).toContain('CLAUDE.md')
-  expect(prompt).toContain('<agente>')
-  expect(prompt).toContain('Redator de E-mails de Vendas')
-
-  // ChatGPT and Gemini say where their text goes.
-  await page.getByRole('radio', { name: /Prompt para ChatGPT/ }).click()
-  await expect(page.locator('.export-hint')).toContainText('GPT personalizado')
-  await page.getByRole('radio', { name: /Prompt para Gemini/ }).click()
-  await expect(page.locator('.export-hint')).toContainText('Gem')
-
-  // The single document keeps its own pair of actions.
-  await page.getByRole('radio', { name: /Markdown único/ }).click()
-  await expect(page.getByRole('button', { name: 'Baixar AGENT.md' })).toBeVisible()
-  await expect(page.locator('.tree__file--single')).toHaveText('AGENT.md')
+  // Codex reads AGENTS.md, plain Markdown, and the copy is what is shown.
+  await tools.getByRole('radio', { name: /^Codex/ }).click()
+  await expect(where).toHaveText('AGENTS.md')
+  await page.getByRole('button', { name: 'Copiar Markdown' }).click()
+  const copied = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')
+  expect(copied.startsWith('# Redator de E-mails de Vendas\n')).toBe(true)
 })
 
 test('an agent survives a round trip through JSON', async ({ page }) => {
@@ -668,7 +697,12 @@ test('the keynote runs end to end from both entry points', async ({ page }) => {
   for (let i = 0; i < SLIDES - 2; i += 1) await page.keyboard.press('ArrowRight')
 
   await expect(page.locator('.keynote__counter')).toHaveText(`${SLIDES} / ${SLIDES}`)
-  await expect(page.locator('.keynote__title')).toHaveText('Agora esculpe o seu')
+  // It ends on the definition, quoted, with the way into the builder under it.
+  await expect(page.locator('.keynote__title')).toHaveText('Então, o que é um agente?')
+  await expect(page.locator('blockquote.keynote__quote')).toContainText(
+    'Um agente de IA é um sistema de software inteligente capaz de perceber seu ambiente, raciocinar e agir de forma autônoma'
+  )
+  await expect(page.getByRole('button', { name: 'Criar meu agente' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Próxima nota' })).toBeDisabled()
 
   // Back one, then jump home and to the end.
@@ -687,33 +721,34 @@ test('the keynote runs end to end from both entry points', async ({ page }) => {
   await expect(page.locator('.keynote__track')).toHaveCount(2)
 })
 
-test('the shelf of models answers to the click without moving the slide', async ({ page }) => {
+test('the production line answers to the click without moving the slide', async ({ page }) => {
   await page.goto('/')
   await openTrack(page, 'Meu primeiro agente')
-  await goToNote(page, 'Qual cérebro encaixar?', SLIDES)
+  await goToNote(page, 'A linha de produção', SLIDES)
 
   const counter = page.locator('.keynote__counter')
   const at = await counter.textContent()
-  const select = page.locator('.knote-picker__select')
+  const select = page.locator('.knote--assembly select')
+  const brains = page.locator('.knote-line__brain')
 
-  // Anthropic is the shelf it opens on, and one model on it is recommended.
-  await expect(page.locator('.knote-picker__model').first()).toContainText('Claude')
-  await expect(page.locator('.knote-picker__badge')).toHaveCount(1)
+  // Anthropic is the belt it opens on, and one brain on it is recommended.
+  await expect(brains.first()).toContainText('Claude')
+  await expect(page.locator('.knote-line__pick')).toHaveCount(1)
 
   await select.selectOption({ label: 'Google' })
-  await expect(page.locator('.knote-picker__model').first()).toContainText('Gemini')
-  await expect(page.locator('.knote-picker__badge')).toHaveCount(1)
+  await expect(brains.first()).toContainText('Gemini')
+  await expect(page.locator('.knote-line__pick')).toHaveCount(1)
 
   await select.selectOption({ label: 'DeepSeek' })
-  await expect(page.locator('.knote-picker__model').first()).toContainText('DeepSeek')
+  await expect(brains.first()).toContainText('DeepSeek')
 
   /*
    * The whole reason the block is marked interactive. The stage advances on any
    * click that is not on a control, so without the guard a miss of a few pixels
    * beside the dropdown would cost the reader their place in the deck.
    */
-  await page.locator('.knote-picker__field').click({ position: { x: 2, y: 2 } })
-  await page.locator('.knote-picker__shelf').click({ position: { x: 4, y: 4 } })
+  await page.locator('.knote--assembly .knote-picker__field').click({ position: { x: 2, y: 2 } })
+  await page.locator('.knote-line').click({ position: { x: 2, y: 2 } })
   await expect(counter).toHaveText(String(at))
 
   /*
@@ -731,9 +766,23 @@ test('the shelf of models answers to the click without moving the slide', async 
    * about. The claim here is only that the arrow moved the deck one note on.
    */
   const note = Number((await counter.textContent())?.split('/')[0])
-  await page.keyboard.press('Tab')
+  // Out of the block, onto the slide's heading (the next Tab would land on a
+  // brain, still inside the block; a blur would drop focus out of the dialog).
+  await page.locator('.keynote__title').focus()
   await page.keyboard.press('ArrowRight')
   await expect(counter).toHaveText(`${note + 1} / ${SLIDES}`)
+})
+
+test('the LLM slide spells the acronym out, with the translation under it', async ({ page }) => {
+  await page.goto('/')
+  await openTrack(page, 'Meu primeiro agente')
+  await goToNote(page, 'O que é um LLM?', SLIDES)
+
+  await expect(page.locator('.knote-acronym__word')).toHaveText(['Large', 'Language', 'Model'])
+  await expect(page.locator('.knote-acronym__row')).toHaveAttribute('lang', 'en')
+  await expect(page.locator('.knote-acronym__translation')).toHaveText('modelo grande de linguagem')
+  await expect(page.locator('.keynote__takeaway')).toContainText('Em uma frase')
+  await expect(page.locator('.keynote__takeaway')).toContainText('Um LLM é um programa treinado')
 })
 
 test('the keynote explains Guard Rails with the nose that grows', async ({ page }) => {
@@ -844,7 +893,7 @@ test('the closing slide leads into the builder', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Criar meu agente' }).click()
   await expect(page.locator('dialog.keynote')).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Como seu agente se chama?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Identidade do agente' })).toBeVisible()
 })
 
 test('the keynote menu offers two tracks, each with a living figure', async ({ page }) => {
@@ -1036,7 +1085,7 @@ test('the puppet is alive on every slide of the agentic track too', async ({ pag
   }
 })
 
-test('the export says Guard Rails, not Hard Rules', async ({ page, context }) => {
+test('the export calls the rules critical rules, never Hard Rules', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
 
   await page.goto('/#/studio/new/sales-email')
@@ -1044,7 +1093,7 @@ test('the export says Guard Rails, not Hard Rules', async ({ page, context }) =>
   await page.getByRole('button', { name: 'Copiar Markdown' }).click()
 
   const markdown = await page.evaluate(() => navigator.clipboard.readText())
-  expect(markdown).toContain('## Guard Rails')
+  expect(markdown).toContain('## 🚨 Critical Rules You Must Follow')
   expect(markdown).not.toContain('Hard Rules')
 })
 
@@ -1058,4 +1107,136 @@ test('undo restores a deleted rule (SPEC 58)', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Desfazer' }).click()
   await expect(page.getByRole('textbox', { name: 'Regra 1' })).toHaveValue(originalFirst)
+})
+
+test('the brain is chosen by company, then model, and reaches the summary', async ({ page }) => {
+  await page.goto('/#/studio/new')
+  await page.getByLabel('Nome do agente').fill('Com cérebro')
+  // The brain is chosen on the first screen, beside the name.
+
+  // Nothing to pick from until a company is chosen, and "no model" is the
+  // choice that starts selected.
+  await expect(page.getByRole('radiogroup', { name: /Modelo da/ })).toHaveCount(0)
+  await expect(page.getByRole('radio', { name: /Sem modelo definido/ })).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('radio', { name: 'Anthropic' }).click()
+  await page.getByRole('radio', { name: /^Claude Sonnet 5.5/ }).click()
+  await expect(page.getByRole('radio', { name: /^Claude Sonnet 5.5/ })).toHaveAttribute('aria-checked', 'true')
+
+  const sheet = page.getByRole('complementary', { name: 'Ficha do personagem' })
+  await expect(sheet.locator('.summary')).toContainText('Claude Sonnet 5.5 (Anthropic)')
+
+  await page.getByRole('button', { name: 'Abrir o Markdown' }).click()
+  await expect(page.locator('.scroll__body')).toContainText('**Model**: Claude Sonnet 5.5 (Anthropic)')
+})
+
+test('the forms fill every section of the agent document', async ({ page }) => {
+  await page.goto('/#/studio/new')
+  await page.getByLabel('Nome do agente').fill('Plantonista')
+
+  await step(page, 'Objetivo').click()
+  await page.getByLabel('O que este agente existe para fazer?').fill('Ajudar a resolver incidentes.')
+  await page.getByRole('textbox', { name: 'Novo entregável' }).fill('Resumo do incidente')
+  await page.getByRole('textbox', { name: 'Novo entregável' }).press('Enter')
+  await page.getByRole('button', { name: 'A pessoa resolve o que veio resolver' }).click()
+
+  // The step-by-step flow, block by block, from the "+" on each joint.
+  await page.getByRole('button', { name: 'Adicionar o primeiro bloco' }).click()
+  await page.getByRole('group', { name: 'Escolha um bloco' }).getByRole('button', { name: /Gatilho/ }).click()
+  await page.getByRole('button', { name: 'Webhook recebido' }).click()
+  await page.getByRole('button', { name: 'Pronto' }).click()
+  await page.getByRole('button', { name: 'Adicionar bloco na posição 2' }).click()
+  await page.getByRole('group', { name: 'Escolha um bloco' }).getByRole('button', { name: /Etapa/ }).click()
+  await page.getByLabel('Título').fill('Perguntar o que mudou')
+  await page.getByRole('button', { name: 'Pronto' }).click()
+  await page.getByRole('button', { name: 'Adicionar bloco na posição 3' }).click()
+  await page.getByRole('group', { name: 'Escolha um bloco' }).getByRole('button', { name: /Aprovação/ }).click()
+  await page.getByRole('button', { name: 'Pronto' }).click()
+  const flow = page.getByRole('list', { name: 'Workflow Process' })
+  await expect(flow.getByRole('listitem')).toHaveCount(4)
+
+  await step(page, 'Personalidade').click()
+  await page.getByRole('textbox', { name: 'Nova frase' }).fill('O que mudou nos últimos dez minutos?')
+  await page.getByRole('textbox', { name: 'Nova frase' }).press('Enter')
+
+  await page.getByRole('button', { name: 'Abrir o Markdown' }).click()
+  const markdown = page.locator('.scroll__body')
+  await expect(markdown).toContainText('## 📋 Your Technical Deliverables')
+  await expect(markdown).toContainText('Resumo do incidente')
+  await expect(markdown).toContainText('1. **Trigger: Webhook recebido**')
+  await expect(markdown).toContainText('2. **Perguntar o que mudou**')
+  await expect(markdown).toContainText('3. **Pedir aprovação antes de executar** (Approval)')
+  await expect(markdown).toContainText('Example: "O que mudou nos últimos dez minutos?"')
+  await expect(markdown).toContainText('Você tem sucesso quando:')
+  await expect(markdown).not.toContainText('Instructions Reference')
+})
+
+test('the hint on the first screen opens the profiles and fills the objective', async ({ page }) => {
+  await page.goto('/#/studio/new')
+
+  await page.getByRole('button', { name: 'Precisa de um ponto de partida?' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Precisa de um ponto de partida?' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: /^Ensinar/ }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText(/Perfil Ensinar escolhido/)).toBeVisible()
+
+  await step(page, 'Objetivo').click()
+  await expect(page.getByLabel('O que este agente existe para fazer?')).toHaveValue(/^Ajudar pessoas a aprender/)
+  // The profiles left the mission Objetivo for the first screen.
+  await expect(page.getByRole('button', { name: 'Precisa de um ponto de partida?' })).toHaveCount(0)
+})
+
+test('the summary shows the model with its company logo, and the tools list is not cut', async ({ page }) => {
+  await page.goto('/#/studio/new/code-review')
+  const sheet = page.getByRole('complementary', { name: 'Ficha do personagem' })
+
+  await page.getByRole('radio', { name: 'Anthropic' }).click()
+  await page.getByRole('radio', { name: /^Claude Sonnet 5.5/ }).click()
+  const model = sheet.locator('.summary__model')
+  await expect(model).toContainText('Claude Sonnet 5.5')
+  await expect(model.locator('.vendor-logo svg')).toBeVisible()
+
+  // The list floats over the page, whole, inside the viewport.
+  await sheet.locator('.tools-wrap').hover()
+  const pop = page.locator('#sheet-tools-pop')
+  await expect(pop).toBeVisible()
+  const box = await pop.boundingBox()
+  const viewport = page.viewportSize()
+  expect(box && viewport).toBeTruthy()
+  if (box && viewport) {
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
+  }
+  await page.keyboard.press('Escape')
+  await expect(pop).toBeHidden()
+})
+
+test('hovering a model opens its numbers above the mouse', async ({ page }) => {
+  await page.goto('/#/studio/new')
+  await page.getByRole('radio', { name: 'Anthropic' }).click()
+
+  const card = page.getByRole('radio', { name: /^Claude Sonnet 5.5/ })
+  // The numbers are the card's description too, for whoever does not see the window.
+  await expect(card).toHaveAccessibleDescription(/Custo médio de US\$ 4,00 por milhão de tokens/)
+
+  // With the card low on the screen there is room above the mouse.
+  await card.evaluate((element) => element.scrollIntoView({ block: 'end' }))
+  await card.hover()
+  const box = await card.boundingBox()
+  if (!box) throw new Error('no card')
+  const numbers = page.locator('.model-stats')
+  await expect(numbers).toBeVisible()
+  await expect(numbers).toContainText('Claude Sonnet 5.5')
+  await expect(numbers).toContainText('Custo médio')
+  await expect(numbers).toContainText('US$ 2,00')
+  await expect(numbers).toContainText('1 mi')
+
+  // Above the mouse, not under it.
+  const window = await numbers.boundingBox()
+  expect(window && window.y + window.height).toBeLessThanOrEqual(box.y + box.height / 2)
+
+  await page.mouse.move(5, 5)
+  await expect(numbers).toBeHidden()
 })

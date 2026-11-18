@@ -1,44 +1,51 @@
 // @ts-check
-/** Step dispatch (SPEC 56). */
+/**
+ * Mission dispatch.
+ *
+ * Each mission is drawn from the topics it holds (data/journey.js): the topic
+ * modules in this folder build their sections, and the mission frames them with
+ * its heading, objectives and footer. A topic does not know which mission it is
+ * in, so moving one between missions is a change to the journey data only.
+ */
 
-import { identityStep } from './identity.js'
-import { objectiveStep } from './objective.js'
-import { soulStep } from './soul.js'
-import { personalityStep } from './personality.js'
-import { rulesStep } from './rules.js'
-import { toolsStep } from './tools.js'
-import { knowledgeStep } from './knowledge.js'
-import { memoryStep } from './memory.js'
-import { exportStep } from './export.js'
+import { getStage } from '../data/journey.js'
+import { missionShell } from './step-shell.js'
+import { identityTopic } from './identity.js'
+import { objectiveTopic } from './objective.js'
+import { soulTopic } from './soul.js'
+import { personalityTopic } from './personality.js'
+import { rulesTopic } from './rules.js'
+import { toolsTopic } from './tools.js'
+import { knowledgeTopic } from './knowledge.js'
+import { memoryTopic } from './memory.js'
+import { exportTopic } from './export.js'
+
+/** @type {Readonly<Record<import('../agent/types.js').TopicId, () => import('./step-shell.js').TopicView>>} */
+const TOPIC_VIEWS = Object.freeze({
+  identity: identityTopic,
+  objective: objectiveTopic,
+  soul: soulTopic,
+  personality: personalityTopic,
+  rules: rulesTopic,
+  tools: toolsTopic,
+  knowledge: knowledgeTopic,
+  memory: memoryTopic,
+  export: exportTopic,
+})
 
 /**
- * @param {import('../agent/types.js').StepId} step
+ * @param {import('../agent/types.js').JourneyId} id
  * @returns {import('./step-shell.js').StepView}
  */
-export function renderStep(step) {
-  switch (step) {
-    case 'identity':
-      return identityStep()
-    case 'objective':
-      return objectiveStep()
-    case 'soul':
-      return soulStep()
-    case 'personality':
-      return personalityStep()
-    case 'rules':
-      return rulesStep()
-    case 'tools':
-      return toolsStep()
-    case 'knowledge':
-      return knowledgeStep()
-    case 'memory':
-      return memoryStep()
-    case 'export':
-      return exportStep()
-    default: {
-      /** @type {never} */
-      const exhaustive = step
-      throw new Error(`Unhandled step: ${String(exhaustive)}`)
-    }
+export function renderStep(id) {
+  const topics = getStage(id).topics.map((topic) => TOPIC_VIEWS[topic]())
+  const shell = missionShell(id, ...topics.flatMap((topic) => topic.sections))
+
+  return {
+    element: shell.element,
+    destroy: () => {
+      shell.destroy?.()
+      for (const topic of topics) topic.destroy?.()
+    },
   }
 }

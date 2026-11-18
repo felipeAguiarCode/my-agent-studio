@@ -1,14 +1,15 @@
 // @ts-check
 /**
- * Shared chrome for every builder step: the title block and the
- * previous/next footer (SPEC 62).
+ * Shared chrome for every mission of the creation journey: the title block,
+ * and the back/next footer (SPEC 62). Also the section,
+ * empty state and reactive block every topic builds with.
  */
 
 import { h, on } from '../lib/dom.js'
 import { icon } from '../icons.js'
 import { slugify } from '../lib/uuid.js'
 import { readJSON, writeJSON, STORAGE_KEYS } from '../lib/storage.js'
-import { STEP_IDS, getStep } from '../data/steps.js'
+import { JOURNEY_IDS, MISSIONS, getMission, getStage, isMissionId } from '../data/journey.js'
 import { builderStore, goToNextStep, goToPreviousStep } from '../stores/builder-store.js'
 import { infoTooltip } from '../ui/tooltip.js'
 
@@ -18,7 +19,7 @@ const SECTION_TRANSITION_MS = 260
 let sectionCounter = 0
 
 /**
- * Which sections the user has opened, keyed by `step:section`.
+ * Which sections the user has opened, keyed by `mission:section`.
  * @returns {Record<string, boolean>}
  */
 function readOpenSections() {
@@ -35,66 +36,89 @@ function persistOpenSection(key, open) {
 }
 
 /**
+ * What a topic hands its mission: the sections it draws, and how to stop them
+ * listening to the store once the mission is swapped out.
+ *
+ * @typedef {Object} TopicView
+ * @property {(Node | null)[]} sections
+ * @property {() => void} [destroy]
+ */
+
+/**
+ * A rendered mission, or the finale.
+ *
  * @typedef {Object} StepView
  * @property {HTMLElement} element
  * @property {() => void} [destroy]
  */
 
 /**
- * @param {import('../agent/types.js').StepId} stepId
+ * The frame of a mission (SPEC 62): where it sits in the journey, the heading,
+ * the sections, and the way on. The objectives that pay out XP are not listed
+ * here; the mission rail shows how much of each mission is done.
+ *
+ * The heading takes focus when the mission changes (see views/builder.js), so it
+ * is focusable without being a tab stop.
+ *
+ * @param {import('../agent/types.js').JourneyId} stageId
  * @param {...(Node | null)} sections
- * @returns {HTMLElement}
+ * @returns {StepView}
  */
-export function stepShell(stepId, ...sections) {
-  const step = getStep(stepId)
-  const index = STEP_IDS.indexOf(stepId)
-  const isFirst = index === 0
-  const isLast = index === STEP_IDS.length - 1
+export function missionShell(stageId, ...sections) {
+  const stage = getStage(stageId)
+  const index = JOURNEY_IDS.indexOf(stageId)
+  const previous = index > 0 ? getStage(JOURNEY_IDS[index - 1]) : null
+  const next = index < JOURNEY_IDS.length - 1 ? getStage(JOURNEY_IDS[index + 1]) : null
 
-  const nextStep = isLast ? null : getStep(STEP_IDS[index + 1])
-  const previousStep = isFirst ? null : getStep(STEP_IDS[index - 1])
+  const eyebrow = isMissionId(stageId)
+    ? `Etapa ${getMission(stageId).index} de ${MISSIONS.length}`
+    : 'Fim da jornada'
 
-  return h(
+  const element = h(
     'div',
-    { class: 'step-view' },
+    { class: 'step-view', dataset: { stage: stageId } },
     h(
       'header',
       { class: 'step-view__header' },
-      h('p', { class: 'step-view__eyebrow' }, `Etapa ${step.index} de ${STEP_IDS.length}`),
-      h(
-        'h1',
-        { class: 'page-title' },
-        step.title,
-        step.tooltip ? infoTooltip(step.tooltip, `Sobre ${step.label}`) : null
-      ),
-      h('p', { class: 'step-view__subtitle' }, step.subtitle)
+      h('p', { class: 'step-view__eyebrow' }, eyebrow),
+      h('h1', { class: 'page-title', tabindex: '-1' }, stage.title),
+      h('p', { class: 'step-view__subtitle' }, stage.subtitle)
     ),
     h('div', { class: 'step-view__sections' }, ...sections),
     h(
       'footer',
       { class: 'step-view__footer' },
-      previousStep
+      previous
         ? h(
             'button',
-            { type: 'button', class: 'btn btn-ghost', onclick: goToPreviousStep },
+            { type: 'button', class: 'btn btn-ghost', onclick: goToPreviousStep, title: previous.label },
             icon('arrow-left', { size: 15 }),
-            previousStep.label
+            'Voltar'
           )
         : h('span'),
-      nextStep
+      h(
+        'span',
+        { class: 'step-view__dots', 'aria-hidden': 'true' },
+        ...JOURNEY_IDS.map((id) =>
+          h('span', { class: 'step-view__dot', dataset: { active: String(id === stageId) } })
+        )
+      ),
+      next
         ? h(
             'button',
             { type: 'button', class: 'btn btn-primary', onclick: goToNextStep },
-            nextStep.label,
+            next.id === 'export' ? 'Concluir jornada' : 'Concluir missão e continuar',
             icon('arrow-right', { size: 15 })
           )
-        : null
+        : h('span')
     )
   )
+
+  return { element }
 }
 
 /**
- * A collapsible titled block inside a step.
+ * A collapsible titled block inside a mission.
  *
  * Sections open by default — the step reads as a working surface, not a menu —
  * and each one remembers whether the user has since closed it. The header is a

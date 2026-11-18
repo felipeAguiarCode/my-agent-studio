@@ -28,7 +28,11 @@ import { openGlossary } from '../ui/glossary.js'
  * @property {string} [path]
  */
 
-/** @returns {SVGSVGElement} The brand orb. */
+/**
+ * The brand orb. The favicon in index.html is this same ring as a data URI, so
+ * a change here has to be made there too.
+ * @returns {SVGSVGElement}
+ */
 function brandMark() {
   return s(
     'svg',

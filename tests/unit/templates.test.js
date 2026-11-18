@@ -119,7 +119,7 @@ describe('createAgentFromTemplate', () => {
     expect(agent.personality.tones.length).toBe(3)
     expect(agent.personality.responseStyle).toBe('clear-direct')
     expect(agent.guardRails.length).toBe(6)
-    expect(agent.tools.filter((tool) => tool.enabled).length).toBe(2)
+    expect(agent.tools.filter((tool) => tool.enabled).length).toBe(3)
     expect(agent.memory.type).toBe('persistent')
     expect(agent.memory.remember.length).toBe(3)
   })

@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Step 7 — Conhecimento.
+ * Conhecimento, in the mission of the same name.
  *
  * Two halves, and the order matters: what the agent already carries comes first,
  * the catalogue of ready-made best practices second. Someone opening this step
@@ -32,7 +32,8 @@ import {
 } from '../stores/builder-store.js'
 import { knowledgeDialog } from '../ui/knowledge-dialog.js'
 import { showToast } from '../ui/toast.js'
-import { emptyState, reactiveBlock, section, stepShell } from './step-shell.js'
+import { emptyState, reactiveBlock, section } from './step-shell.js'
+import { getTopic } from '../data/journey.js'
 
 /**
  * The first line that says something, for the card. Headings are skipped because
@@ -52,8 +53,8 @@ function excerpt(content) {
   return clean.length > 120 ? `${clean.slice(0, 119)}…` : clean
 }
 
-/** @returns {import('./step-shell.js').StepView} */
-export function knowledgeStep() {
+/** @returns {import('./step-shell.js').TopicView} */
+export function knowledgeTopic() {
   const count = h('span')
 
   /**
@@ -335,12 +336,12 @@ export function knowledgeStep() {
     }
   )
 
-  const element = stepShell(
-    'knowledge',
+  const sections = [
     section(
       {
         title: 'Base de conhecimento',
         emoji: '📚',
+        tooltip: getTopic('knowledge').tooltip,
         description:
           'Os documentos que vão junto com o agente e valem para toda conversa. Eles saem na exportação, em Markdown.',
         aside: count,
@@ -354,11 +355,11 @@ export function knowledgeStep() {
         description: `${KNOWLEDGE_LIBRARY.length} documentos que servem para quase qualquer agente. Ao adicionar, você recebe uma cópia editável.`,
       },
       library.element
-    )
-  )
+    ),
+  ]
 
   return {
-    element,
+    sections,
     destroy: () => {
       shelf.destroy()
       library.destroy()

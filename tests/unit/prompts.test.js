@@ -24,20 +24,25 @@ describe.each(PROMPT_TARGETS.map((target) => [target.id, target]))(
       expect(prompt).toContain('<agente>')
       expect(prompt).toContain('</agente>')
       expect(prompt).toContain('Redator de E-mails de Vendas')
-      expect(prompt).toContain('## Guard Rails')
-      expect(prompt).toContain('## Tools')
-      expect(prompt).toContain('## Knowledge')
+      expect(prompt).toContain('## 🚨 Critical Rules You Must Follow')
+      expect(prompt).toContain('## 📋 Your Technical Deliverables')
+      expect(prompt).toContain('## 📚 Your Knowledge')
       // The document sits inside the tags. (The instructions mention them by
       // name too, which is why this looks at the last occurrence.)
-      expect(prompt.lastIndexOf('</agente>')).toBeGreaterThan(prompt.indexOf('## Tools'))
-      expect(prompt.lastIndexOf('<agente>')).toBeLessThan(prompt.indexOf('## Tools'))
+      expect(prompt.lastIndexOf('</agente>')).toBeGreaterThan(prompt.indexOf('## 📋 Your Technical Deliverables'))
+      expect(prompt.lastIndexOf('<agente>')).toBeLessThan(prompt.indexOf('## 📋 Your Technical Deliverables'))
     })
 
     it('keeps a knowledge document own headings below the section that holds it', () => {
       const prompt = generateCreationPrompt(starter(), id)
       // Guards the case that would flatten the document: a knowledge entry
-      // opening with its own h1 must not compete with `## Knowledge`.
-      const inside = prompt.slice(prompt.indexOf('## Knowledge'), prompt.indexOf('## Memory'))
+      // opening with its own h1 must not compete with the knowledge section.
+      const inside = prompt.slice(
+        prompt.indexOf('## 📚 Your Knowledge'),
+        prompt.indexOf('## 🔄 Your Workflow Process') > -1
+          ? prompt.indexOf('## 🔄 Your Workflow Process')
+          : prompt.indexOf('## 💭 Your Communication Style')
+      )
       for (const line of inside.split('\n').filter((entry) => entry.startsWith('#'))) {
         expect(line, line).toMatch(/^#{2,6} /)
       }

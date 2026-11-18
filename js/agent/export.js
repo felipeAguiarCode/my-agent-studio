@@ -14,6 +14,7 @@ import { generateAgentMarkdown } from './markdown.js'
 import { generateCreationPrompt } from './prompts.js'
 import { buildFileTree, exportRootName, generateConfigJson } from './files.js'
 import { serializeAgent } from './transfer.js'
+import { generateTargetFile } from './targets.js'
 
 /**
  * @param {string} text
@@ -166,4 +167,28 @@ export async function downloadAgentZip(agent, presetId) {
 
   downloadBlob(`${root}.zip`, bytes, 'application/zip')
   trackEvent('zip_exported', { agentId: agent.id, preset: presetId, files: files.length })
+}
+
+/**
+ * The single file of the finale, adapted to the tool it is going to
+ * (agent/targets.js), saved under the name that tool looks for.
+ * @param {import('./types.js').Agent} agent
+ * @param {import('./targets.js').TargetId} targetId
+ * @returns {void}
+ */
+export function downloadTargetFile(agent, targetId) {
+  const file = generateTargetFile(agent, targetId)
+  downloadBlob(file.filename, file.content, 'text/markdown;charset=utf-8')
+  trackEvent('agent_exported', { agentId: agent.id, format: `markdown:${targetId}` })
+}
+
+/**
+ * @param {import('./types.js').Agent} agent
+ * @param {import('./targets.js').TargetId} targetId
+ * @returns {Promise<boolean>}
+ */
+export async function copyTargetFile(agent, targetId) {
+  const ok = await copyText(generateTargetFile(agent, targetId).content)
+  if (ok) trackEvent('markdown_copied', { agentId: agent.id, target: targetId })
+  return ok
 }

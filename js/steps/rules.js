@@ -1,5 +1,5 @@
 // @ts-check
-/** Step 5 — Guard Rails (SPEC 27, 28). */
+/** Guard Rails, in the mission Comportamento (SPEC 27, 28). */
 
 import { h, on, setChildren } from '../lib/dom.js'
 import { icon } from '../icons.js'
@@ -7,10 +7,11 @@ import { LIMITS } from '../agent/validate.js'
 import { RULE_SUGGESTIONS } from '../data/rule-suggestions.js'
 import { addRule, builderStore } from '../stores/builder-store.js'
 import { sortableRules } from '../components/sortable-rules.js'
-import { emptyState, reactiveBlock, section, stepShell } from './step-shell.js'
+import { emptyState, reactiveBlock, section } from './step-shell.js'
+import { getTopic } from '../data/journey.js'
 
-/** @returns {import('./step-shell.js').StepView} */
-export function rulesStep() {
+/** @returns {import('./step-shell.js').TopicView} */
+export function rulesTopic() {
   const rules = sortableRules()
 
   const input = h('input', {
@@ -100,22 +101,22 @@ export function rulesStep() {
     }
   )
 
-  const element = stepShell(
-    'rules',
+  const sections = [
     section(
       {
         title: 'Regras do agente',
         emoji: '🛡️',
         description: 'Valem em toda conversa, na ordem em que aparecem aqui.',
+        tooltip: getTopic('rules').tooltip,
       },
       listArea.element,
       addRow
     ),
-    section({ title: 'Sugestões', emoji: '💡', description: 'Regras comuns que costumam evitar problemas.' }, suggestions.element)
-  )
+    section({ title: 'Sugestões', emoji: '💡', description: 'Regras comuns que costumam evitar problemas.' }, suggestions.element),
+  ]
 
   return {
-    element,
+    sections,
     destroy: () => {
       rules.destroy()
       listArea.destroy()

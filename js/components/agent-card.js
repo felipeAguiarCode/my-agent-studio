@@ -72,7 +72,7 @@ export function agentCard({ agent, onDuplicate, onDelete, onExport }) {
     h(
       'div',
       { class: 'agent-card__head' },
-      gradientRing(avatarArt(agent.avatarId, 52), { size: 66, thickness: 3, glow: false }),
+      gradientRing(avatarArt(agent.emoji, 52), { size: 66, thickness: 3, glow: false }),
       h(
         'div',
         { class: 'agent-card__identity' },

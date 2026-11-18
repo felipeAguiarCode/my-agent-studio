@@ -18,7 +18,16 @@
  * word. The alternative, a head that already knew the words, put the language
  * inside the puppet, which is where the user's own configuration goes.
  *
- * The shelf slide comes straight after it for the same reason. The LLM slide
+ * The production line comes straight after it, and is the brain slide made
+ * physical: a belt of one company's models, Anthropic first, and a click that
+ * fits the chosen one into his open head. It shows, before any list, that a
+ * model is a part you pick and can swap, and that the puppet stays the same.
+ *
+ * Then the head is opened and the word is spelled out: what LLM stands for, its
+ * translation, and what it is in one sentence. The belt already answered which
+ * one to fit; this answers what the thing is.
+ *
+ * The LLM slide follows for the same reason. The LLM slide
  * ends on "você escolhe qual encaixar", which is a promise the track owed an
  * answer to and never paid: it is the first question anyone asks out loud, and
  * leaving it for a search afterwards sends them to a vendor's marketing page
@@ -28,7 +37,7 @@
  * Pure data. The presentation in ui/keynote.js decides how to render it.
  */
 
-import { LLM_VENDORS, VENDORS_VERIFIED_ON } from './llm-vendors.js'
+import { keynoteShelf } from './llm-vendors.js'
 
 /**
  * @typedef {Object} KeynoteSlide
@@ -43,19 +52,32 @@ import { LLM_VENDORS, VENDORS_VERIFIED_ON } from './llm-vendors.js'
  *   it is being there every time, so that someone who followed the story always
  *   leaves with the word they would have to search for. The copy stays in
  *   Portuguese and explains the thing; the tag is what it is called out there.
- * @property {import('../agent/types.js').StepId} [step] The step this explains.
+ * @property {import('../agent/types.js').TopicId} [topic] The part of an agent
+ *   this explains. Its eyebrow names the mission that holds it (data/journey.js).
+ * @property {string} [lessonLabel] The heading of the takeaway card, when the
+ *   default ("O que isso significa para o seu agente") does not fit the slide.
+ * @property {boolean} [quote] The lesson is a definition to quote, set as a pull
+ *   quote rather than as an explanation.
+ * @property {ReadonlyArray<{ iconName: import('../icons.js').IconName, text: string }>} [points]
+ *   Two or three short facts to leave with, under the takeaway. Fragments, not
+ *   sentences: they repeat the lesson in the size of a flash card.
  * @property {ReadonlyArray<import('../ui/keynote-blocks.js').KeynoteBlock>} [blocks]
  *   Structured content beside the lesson. Almost none here: this track narrates,
  *   and a table would interrupt it, where the agentic track argues and argues in
  *   tables. The one exception is the shelf of models, which is not an argument
  *   either. It is a list nobody can hold in their head, and the only slide in the
- *   track that answers a question instead of telling a story.
+ *   track that answers a question instead of telling a story. The production
+ *   line before it is the other: a belt to click, not a text to read.
  */
 
 /** @type {ReadonlyArray<KeynoteSlide>} */
 export const KEYNOTE = Object.freeze([
   {
     id: 'intro',
+    points: [
+      { iconName: 'bot', text: 'Capaz, mas sem direção' },
+      { iconName: 'wrench', text: 'Você monta o entorno, não o modelo' },
+    ],
     term: 'AI agent',
     stage: 'wood',
     eyebrow: 'Antes de começar',
@@ -67,6 +89,11 @@ export const KEYNOTE = Object.freeze([
   },
   {
     id: 'brain',
+    points: [
+      { iconName: 'brain', text: 'O LLM chega pronto' },
+      { iconName: 'circle-slash', text: 'Você não o treina' },
+      { iconName: 'layers', text: 'O que é seu é tudo em volta' },
+    ],
     term: 'LLM',
     stage: 'brain',
     eyebrow: 'A matéria-prima',
@@ -74,24 +101,45 @@ export const KEYNOTE = Object.freeze([
     story:
       'Gepeto não ensinou o boneco a pensar. Ele abriu a cabeça de madeira e encaixou ali dentro um cérebro que já vinha pronto, sabendo falar de tudo e não sabendo nada sobre aquela oficina. O boneco continuou o mesmo pedaço de pau; o que mudou foi o que passou a morar dentro dele.',
     lesson:
-      'Esse cérebro é o LLM, e a parte que mais surpreende quem começa é que ele não é seu. Você não o treina nem o ensina a escrever: ele chega pronto, com o que aprendeu de muito texto, e você escolhe qual encaixar. O que é seu é tudo em volta. O mesmo cérebro dentro de dois bonecos diferentes dá dois agentes diferentes, e a diferença não está no modelo, está no nome, no objetivo, nas regras e nas ferramentas que você vai definir nas nove etapas. É por isso que trocar de modelo raramente resolve um agente ruim.',
+      'Esse cérebro é o LLM, e a parte que mais surpreende quem começa é que ele não é seu. Você não o treina nem o ensina a escrever: ele chega pronto, com o que aprendeu de muito texto, e você escolhe qual encaixar. O que é seu é tudo em volta. O mesmo cérebro dentro de dois bonecos diferentes dá dois agentes diferentes, e a diferença não está no modelo, está no nome, no objetivo, nas regras e nas ferramentas que você vai definir nas cinco missões. É por isso que trocar de modelo raramente resolve um agente ruim.',
   },
   {
-    id: 'models',
-    term: 'Model selection',
-    stage: 'neural',
-    eyebrow: 'Ainda a matéria-prima',
-    title: 'Qual cérebro encaixar?',
+    id: 'assembly',
+    term: 'Foundation model',
+    stage: 'assembly',
+    eyebrow: 'A matéria-prima',
+    title: 'A linha de produção',
     story:
-      'Se Gepeto tivesse ido à loja comprar o cérebro, teria encontrado uma prateleira inteira. Cérebros de fabricantes diferentes, uns caros e demorados para pensar, outros baratos e rápidos no gatilho, e nenhum deles feito para aquela oficina.',
+      'Na fábrica, os cérebros saem da esteira um atrás do outro, todos da mesma família e cada um de um tamanho: um enorme e caprichoso, um médio para o dia a dia, um pequeno e ligeiro. Gepeto escolhe um, encaixa na cabeça aberta do boneco e, se não servir, tira e põe outro.',
     lesson:
-      'LLM é a sigla de Large Language Model, modelo grande de linguagem. Grande pelo tanto de texto que leu, de linguagem porque a única coisa que ele faz é calcular qual pedaço de texto vem depois, e modelo porque é um arquivo de números treinado uma vez e congelado. A escolha entre eles é de custo e de dificuldade da tarefa: o mais caro não conserta um agente mal definido, e o mais barato dá conta da maior parte do que você vai pedir.',
+      'Cada empresa fabrica os seus modelos em linha: a mesma família em tamanhos diferentes, do mais capaz e caro ao mais rápido e barato. Escolher o cérebro do agente é escolher um ponto dessa linha, e trocar depois é só encaixar outro: o nome, o objetivo, as regras e as ferramentas continuam os mesmos.',
     blocks: [
       {
-        type: 'picker',
-        caption: 'Escolha a empresa e veja a prateleira dela.',
-        vendors: LLM_VENDORS,
-        footnote: `Prateleira conferida em ${VENDORS_VERIFIED_ON}. Muda rápido.`,
+        type: 'assembly',
+        caption: 'Clique num cérebro para encaixar no boneco.',
+        vendors: keynoteShelf(),
+        vendor: 'anthropic',
+      },
+    ],
+  },
+  {
+    id: 'llm',
+    term: 'Large Language Model',
+    stage: 'neural',
+    eyebrow: 'Ainda a matéria-prima',
+    title: 'O que é um LLM?',
+    lessonLabel: 'Em uma frase',
+    story:
+      'Gepeto abriu a cabeça do boneco para ver o que tinha lá dentro. Nenhuma engrenagem, nenhuma regra escrita: só uma rede imensa de fios ligando palavra a palavra, tecida de tudo o que já se escreveu.',
+    lesson:
+      'Um LLM é um programa treinado com uma quantidade enorme de texto para prever, uma palavra de cada vez, o que vem a seguir, e é desse truque, repetido bilhões de vezes, que saem as respostas, os resumos, as traduções e o código.',
+    blocks: [
+      {
+        type: 'acronym',
+        caption: 'A sigla',
+        words: ['Large', 'Language', 'Model'],
+        lang: 'en',
+        translation: 'modelo grande de linguagem',
       },
     ],
   },
@@ -146,21 +194,29 @@ export const KEYNOTE = Object.freeze([
   },
   {
     id: 'identity',
+    points: [
+      { iconName: 'user-round', text: 'Um nome vira alguém' },
+      { iconName: 'smile', text: 'Personagem, não formulário' },
+    ],
     term: 'Persona',
-    step: 'identity',
+    topic: 'identity',
     stage: 'named',
-    eyebrow: 'Etapa 1',
+    eyebrow: 'Missão 1 · Identidade',
     title: 'Nome',
     story: 'A primeira coisa que Gepeto fez foi dar um nome: Pinóquio.',
     lesson:
-      'Um nome transforma "um boneco" em "alguém". Por isso a primeira etapa não é técnica. Ela é o que faz você tratar o agente como um personagem, e não como um formulário.',
+      'Um nome transforma "um boneco" em "alguém". Por isso a primeira missão não é técnica: é nela que ele ganha um nome, e é ela que faz você tratar o agente como um personagem, e não como um formulário.',
   },
   {
     id: 'objective',
+    points: [
+      { iconName: 'target', text: 'O porquê de ele existir' },
+      { iconName: 'compass', text: 'Toda resposta aponta para lá' },
+    ],
     term: 'Goal',
-    step: 'objective',
+    topic: 'objective',
     stage: 'purpose',
-    eyebrow: 'Etapa 2',
+    eyebrow: 'Missão 2 · Objetivo',
     title: 'Objetivo',
     story: 'Gepeto não queria um boneco. Ele pediu, olhando para uma estrela, um filho.',
     lesson:
@@ -168,10 +224,14 @@ export const KEYNOTE = Object.freeze([
   },
   {
     id: 'soul',
+    points: [
+      { iconName: 'heart', text: 'Age por princípio' },
+      { iconName: 'sparkles', text: 'Vai junto em toda conversa' },
+    ],
     term: 'System prompt',
-    step: 'soul',
+    topic: 'soul',
     stage: 'soul',
-    eyebrow: 'Etapa 3',
+    eyebrow: 'Missão 2 · Objetivo',
     title: 'Soul',
     story:
       'A Fada Azul não deu instruções ao boneco. Deu vida, e com ela a capacidade de escolher.',
@@ -180,10 +240,14 @@ export const KEYNOTE = Object.freeze([
   },
   {
     id: 'personality',
+    points: [
+      { iconName: 'messages-square', text: 'O tom e o formato' },
+      { iconName: 'palette', text: 'Quanto ele arrisca' },
+    ],
     term: 'Tone & style',
-    step: 'personality',
+    topic: 'personality',
     stage: 'personality',
-    eyebrow: 'Etapa 4',
+    eyebrow: 'Missão 5 · Comportamento',
     title: 'Personalidade',
     story:
       'Pinóquio era curioso, impulsivo e fácil de convencer. Não era um defeito da magia: era quem ele era.',
@@ -192,10 +256,14 @@ export const KEYNOTE = Object.freeze([
   },
   {
     id: 'guardrails',
+    points: [
+      { iconName: 'shield-check', text: 'Valem sempre' },
+      { iconName: 'alert-triangle', text: 'Não se negociam na conversa' },
+    ],
     term: 'Guardrails',
-    step: 'rules',
+    topic: 'rules',
     stage: 'guardrails',
-    eyebrow: 'Etapa 5',
+    eyebrow: 'Missão 5 · Comportamento',
     title: 'Guard Rails',
     story:
       'O Grilo Falante ia no ombro dele como consciência. E quando Pinóquio mentia, o nariz crescia na frente de todo mundo.',
@@ -204,10 +272,15 @@ export const KEYNOTE = Object.freeze([
   },
   {
     id: 'tools',
+    points: [
+      { iconName: 'globe', text: 'Buscar na web' },
+      { iconName: 'file-text', text: 'Ler arquivos' },
+      { iconName: 'terminal', text: 'Rodar código' },
+    ],
     term: 'Tool use',
-    step: 'tools',
+    topic: 'tools',
     stage: 'tools',
-    eyebrow: 'Etapa 6',
+    eyebrow: 'Missão 4 · Ferramentas',
     title: 'Ferramentas',
     story:
       'Ele não nasceu sabendo nadar nem carregando uma lanterna. Sem isso, a barriga da baleia era o fim da linha.',
@@ -216,10 +289,14 @@ export const KEYNOTE = Object.freeze([
   },
   {
     id: 'knowledge',
+    points: [
+      { iconName: 'file-text', text: 'Guias, políticas e boas práticas' },
+      { iconName: 'search', text: 'Consultado antes de responder' },
+    ],
     term: 'RAG',
-    step: 'knowledge',
+    topic: 'knowledge',
     stage: 'knowledge',
-    eyebrow: 'Etapa 7',
+    eyebrow: 'Missão 3 · Conhecimento',
     title: 'Conhecimento',
     story:
       'Gepeto vendeu o próprio casaco para comprar o livro escolar de Pinóquio. No caminho da escola, ele trocou o livro por um ingresso de circo.',
@@ -228,10 +305,14 @@ export const KEYNOTE = Object.freeze([
   },
   {
     id: 'memory',
+    points: [
+      { iconName: 'brain', text: 'O que ele guarda' },
+      { iconName: 'lock', text: 'O que ele nunca guarda' },
+    ],
     term: 'Memory',
-    step: 'memory',
+    topic: 'memory',
     stage: 'memory',
-    eyebrow: 'Etapa 8',
+    eyebrow: 'Missão 3 · Conhecimento',
     title: 'Memória',
     story: 'Cada aventura ensinou algo a Pinóquio. A raposa só funcionou porque era a primeira vez.',
     lesson:
@@ -239,10 +320,14 @@ export const KEYNOTE = Object.freeze([
   },
   {
     id: 'export',
+    points: [
+      { iconName: 'package', text: 'Documentação pronta' },
+      { iconName: 'rocket', text: 'Vai para o Claude Code ou outra ferramenta' },
+    ],
     term: 'Agent spec',
-    step: 'export',
+    topic: 'export',
     stage: 'export',
-    eyebrow: 'Etapa 9',
+    eyebrow: 'Fim da jornada',
     title: 'Exportar',
     story:
       'No fim, ele virou um menino de verdade. Cortou os fios e saiu pelo mundo, sem precisar mais da bancada.',
@@ -251,13 +336,36 @@ export const KEYNOTE = Object.freeze([
   },
   {
     id: 'close',
+    points: [
+      { iconName: 'clock', text: 'Fica salvo neste navegador' },
+      { iconName: 'eye', text: 'A ficha muda a cada escolha' },
+    ],
+    lessonLabel: 'Enquanto você monta',
     term: 'Agent design',
     stage: 'boy',
     eyebrow: 'É a sua vez',
     title: 'Agora esculpe o seu',
     story:
-      'Nove etapas, na ordem que você quiser. Nada é obrigatório além de um nome e um objetivo.',
+      'Cinco missões, na ordem que você quiser. Nada é obrigatório além de um nome e um objetivo.',
     lesson:
-      'Tudo fica salvo neste navegador enquanto você monta, e o Markdown do painel lateral se atualiza a cada escolha, então você vê o agente nascendo enquanto decide.',
+      'Tudo fica salvo neste navegador enquanto você monta, e a ficha do personagem se atualiza a cada escolha: ele sobe de nível, ganha atributos e o Markdown do AGENT.md vai se escrevendo enquanto você decide.',
+  },
+  {
+    id: 'definition',
+    points: [
+      { iconName: 'eye', text: 'Percebe o ambiente' },
+      { iconName: 'brain', text: 'Raciocina' },
+      { iconName: 'zap', text: 'Age sozinho, rumo a um objetivo' },
+    ],
+    lessonLabel: 'Em uma frase',
+    quote: true,
+    term: 'AI agent',
+    stage: 'busy',
+    eyebrow: 'Para levar',
+    title: 'Então, o que é um agente?',
+    story:
+      'Ninguém mais puxa os fios. Com quatro braços, o boneco olha pela lupa, tem uma ideia, martela e aperta o parafuso, tudo ao mesmo tempo, até terminar o que se propôs a fazer.',
+    lesson:
+      'Um agente de IA é um sistema de software inteligente capaz de perceber seu ambiente, raciocinar e agir de forma autônoma para alcançar um objetivo específico, exigindo pouca ou nenhuma intervenção humana direta durante a execução.',
   },
 ])

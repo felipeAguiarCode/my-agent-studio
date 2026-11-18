@@ -33,6 +33,37 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
+## LobeHub Icons
+
+`js/data/vendor-logos.js` contém a geometria SVG dos logotipos de Anthropic,
+OpenAI, Google, Meta, xAI, DeepSeek, Mistral, Qwen (Alibaba), Kimi (Moonshot
+AI), Nova (Amazon), Cohere, Zhipu (Z.ai), MiniMax, NVIDIA, Microsoft, ByteDance,
+Hunyuan (Tencent), Baidu e StepFun, extraída do pacote
+`@lobehub/icons-static-svg` v1.40.0, e de IBM e Liquid AI, da versão 1.104.0 do
+mesmo pacote, que ainda não existiam na 1.40.0. Só os caminhos (`path`) foram
+copiados, sem alteração das formas. Nos logos que o pacote só traz com degradê
+ou com grupos (Qwen, Nova, MiniMax, ByteDance, Hunyuan e StepFun), foi usada a
+versão de uma cor, pintada com a cor da marca.
+
+- Projeto: https://github.com/lobehub/lobe-icons
+- Licença: MIT
+
+Os logotipos são marcas registradas das respectivas empresas e aparecem apenas
+no seletor de modelo, para identificar cada uma. É uma exceção pedida
+explicitamente à regra de não distribuir marcas de terceiros (SPEC 14/74), que
+continua valendo no resto do app.
+
+## Arte própria
+
+Os oito robôs em pixel art (`assets/characters/*.png`, 12 poses cada) e a
+paisagem do banner das missões (`assets/scenery/quest-landscape.png`) não são
+material de terceiros: são do próprio projeto, gerados por
+`tools/sprites/generate_assets.py` com Pillow. Para regenerar:
+
+```bash
+python tools/sprites/generate_assets.py
+```
+
 ## Tipografia
 
 Nenhuma fonte é distribuída ou baixada. A pilha declarada em `css/tokens.css`

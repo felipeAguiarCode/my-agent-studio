@@ -26,6 +26,7 @@ import { KEYNOTE_TRACKS, getTrack } from '../data/keynote-tracks.js'
 import { puppet, stopPuppet } from './puppet.js'
 import { renderBlocks } from './keynote-blocks.js'
 import { playEnter, playFlip, snapshot } from './flip.js'
+import { getStage, missionOfTopic } from '../data/journey.js'
 import { navigate } from '../router.js'
 import { trackEvent } from '../lib/analytics.js'
 
@@ -46,15 +47,84 @@ const CARD_FIGURE = 128
  * and because the alternation is by parity the sequence still never repeats a
  * position.
  *
+ * A storybook track never centres: its tale sits in a bubble under the figure,
+ * and a figure stacked over a bubble stacked over the copy is taller than the
+ * dialog. Alternating the whole way keeps the morph moving just the same.
+ *
  * @param {import('../data/keynote.js').KeynoteSlide} slide
  * @param {number} index
  * @param {number} length
+ * @param {boolean} storybook
  * @returns {'center' | 'left' | 'right'}
  */
-function layoutFor(slide, index, length) {
+function layoutFor(slide, index, length, storybook) {
   const isBookend = index === 0 || index === length - 1
-  if (isBookend && !slide.blocks?.length) return 'center'
+  if (isBookend && !storybook && !slide.blocks?.length) return 'center'
   return index % 2 === 0 ? 'right' : 'left'
+}
+
+/** Heading of the takeaway card, unless a slide brings its own. */
+const TAKEAWAY_LABEL = 'O que isso significa para o seu agente'
+
+/**
+ * The eyebrow as a chip. A slide that explains a part of the agent carries the
+ * icon of the mission that part lives in, so the deck and the builder share a
+ * visual vocabulary; the text is exactly the eyebrow either way.
+ *
+ * @param {import('../data/keynote.js').KeynoteSlide} slide
+ * @returns {HTMLElement | null}
+ */
+function eyebrowChip(slide) {
+  if (!slide.eyebrow) return null
+  const iconName = slide.topic ? getStage(missionOfTopic(slide.topic)).icon : 'compass'
+  return h(
+    'p',
+    { class: 'keynote__eyebrow keynote__chip' },
+    h('span', { class: 'keynote__chip-icon', 'aria-hidden': 'true' }, icon(iconName, { size: 13 })),
+    slide.eyebrow
+  )
+}
+
+/**
+ * The lesson on a card of its own, with a heading that says what it is: the
+ * story is the picture, this is what to take from it.
+ *
+ * @param {import('../data/keynote.js').KeynoteSlide} slide
+ * @returns {HTMLElement}
+ */
+function takeaway(slide) {
+  return h(
+    'div',
+    { class: 'keynote__takeaway' },
+    h(
+      'p',
+      { class: 'keynote__takeaway-label' },
+      icon('sparkles', { size: 13 }),
+      slide.lessonLabel ?? TAKEAWAY_LABEL
+    ),
+    slide.quote
+      ? h('blockquote', { class: 'keynote__quote' }, h('p', { class: 'keynote__lesson' }, slide.lesson))
+      : h('p', { class: 'keynote__lesson' }, slide.lesson)
+  )
+}
+
+/**
+ * @param {NonNullable<import('../data/keynote.js').KeynoteSlide['points']>} points
+ * @returns {HTMLElement}
+ */
+function keyPoints(points) {
+  return h(
+    'ul',
+    { class: 'keynote__points' },
+    ...points.map((point) =>
+      h(
+        'li',
+        { class: 'keynote__point' },
+        h('span', { class: 'keynote__point-icon', 'aria-hidden': 'true' }, icon(point.iconName, { size: 14 })),
+        point.text
+      )
+    )
+  )
 }
 
 let open = false
@@ -206,6 +276,7 @@ export function openKeynote(trackId) {
     mode = 'menu'
     track = null
     dialog.dataset.dense = 'false'
+    delete dialog.dataset.style
 
     const intro = h(
       'div',
@@ -335,7 +406,9 @@ export function openKeynote(trackId) {
 
     index = nextIndex
     const slide = track.slides[index]
-    const layout = layoutFor(slide, index, track.slides.length)
+    const storybook = track.style === 'story'
+    const layout = layoutFor(slide, index, track.slides.length, storybook)
+    dialog.dataset.style = track.style
 
     /*
      * The dialog's own size, decided by the track rather than by this slide, so
@@ -359,8 +432,32 @@ export function openKeynote(trackId) {
     // LAST: swap in the new figure.
     // Centred slides stack the figure above the copy, so it has to be smaller
     // to leave room — the closing slide also carries two call-to-action buttons.
-    const figure = puppet(slide.stage, layout === 'center' ? 190 : 240)
-    setChildren(art, figure)
+    // A storybook page is the picture first, so its figure is drawn larger; the
+    // responsive rules in keynote.css bring it back down on smaller dialogs.
+    const figure = puppet(slide.stage, layout === 'center' ? 190 : storybook ? 300 : 240)
+
+    /*
+     * On a storybook track the tale is told by the picture, so it sits under the
+     * figure in a bubble pointing up at it. A slide with blocks has no room for
+     * that in its first column, so its bubble goes with the copy instead.
+     */
+    const storyText = h('p', { class: 'keynote__story' }, slide.story)
+    const bubble = storybook
+      ? h(
+          'div',
+          { class: 'keynote__bubble' },
+          h('p', { class: 'keynote__bubble-label' }, icon('messages-square', { size: 13 }), 'A história'),
+          storyText
+        )
+      : null
+    const bubbleInArt = storybook && !slide.blocks?.length
+    art.dataset.bubble = String(bubbleInArt)
+
+    setChildren(
+      art,
+      storybook ? h('div', { class: 'keynote__scene' }, figure) : figure,
+      bubbleInArt ? bubble : null
+    )
 
     // INVERT & PLAY.
     if (first) playFlip(figure, first)
@@ -370,10 +467,15 @@ export function openKeynote(trackId) {
 
     setChildren(
       copy,
-      slide.eyebrow ? h('p', { class: 'keynote__eyebrow' }, slide.eyebrow) : null,
+      storybook
+        ? eyebrowChip(slide)
+        : slide.eyebrow
+          ? h('p', { class: 'keynote__eyebrow' }, slide.eyebrow)
+          : null,
       title,
-      h('p', { class: 'keynote__story' }, slide.story),
-      h('p', { class: 'keynote__lesson' }, slide.lesson),
+      bubbleInArt ? null : (bubble ?? storyText),
+      storybook ? takeaway(slide) : h('p', { class: 'keynote__lesson' }, slide.lesson),
+      storybook && slide.points?.length ? keyPoints(slide.points) : null,
       index === track.slides.length - 1
         ? h(
             'div',
@@ -416,6 +518,7 @@ export function openKeynote(trackId) {
 
     if (animate || first) {
       playEnter(copy, { delay: 90 })
+      if (bubbleInArt && bubble) playEnter(bubble, { delay: 200, distance: 10 })
       playEnter(term, { delay: 40, distance: -8 })
       // The blocks cascade on their own, and only once they are in the document.
       blocks?.reveal()

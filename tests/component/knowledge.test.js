@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/dom'
 import userEvent from '@testing-library/user-event'
-import { knowledgeStep } from '../../js/steps/knowledge.js'
+import { knowledgeTopic } from '../../js/steps/knowledge.js'
+import { mountTopic } from '../helpers/mount-topic.js'
 import { loadAgent, getAgent } from '../../js/stores/builder-store.js'
 import { createEmptyAgent, createKnowledgeDoc } from '../../js/agent/defaults.js'
 import { KNOWLEDGE_LIBRARY, getKnowledgeEntry } from '../../js/data/knowledge-library.js'
@@ -19,7 +20,7 @@ let view
 const mount = (agent = createEmptyAgent()) => {
   view?.element.remove()
   loadAgent(agent)
-  view = knowledgeStep()
+  view = mountTopic(knowledgeTopic)
   document.body.appendChild(view.element)
 }
 

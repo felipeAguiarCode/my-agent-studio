@@ -1,90 +1,4 @@
-/* Markdown preview panel (SPEC 34). Rectangular, editor-like, with a line gutter. */
-
-.preview__header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface);
-  flex: none;
-}
-
-.preview__toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.preview__toggle:hover {
-  background: var(--surface-muted);
-  color: var(--text-primary);
-}
-
-.preview__title-group {
-  flex: 1;
-}
-
-/* The vertical caption only exists in the collapsed rail. */
-.preview__rail-label {
-  display: none;
-}
-
-/* ------------------------------- collapsed ------------------------------ */
-
-.preview[data-collapsed='true'] {
-  background: var(--surface);
-}
-
-.preview[data-collapsed='true'] .preview__header {
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: none;
-  height: 100%;
-  align-items: center;
-}
-
-.preview[data-collapsed='true'] .preview__title-group,
-.preview[data-collapsed='true'] .btn {
-  display: none;
-}
-
-.preview[data-collapsed='true'] .preview__rail-label {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: var(--text-helper);
-  color: var(--text-muted);
-  writing-mode: vertical-rl;
-  letter-spacing: 0.04em;
-  user-select: none;
-}
-
-.preview[data-collapsed='true'] .preview__body {
-  display: none;
-}
-
-.preview__title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.preview__title {
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  font-weight: var(--weight-label);
-  color: var(--text-primary);
-}
+/* The save status and the Markdown view (SPEC 34): rectangular, editor-like, with a line gutter. Shown in the AGENT.md dialog of the character sheet. */
 
 .save-status {
   display: inline-flex;
@@ -119,7 +33,7 @@
 
 /*
  * Everything renderMarkdown() needs around it, independent of where the viewer
- * sits. The panel below is one host; the knowledge editor's preview is another,
+ * sits. The AGENT.md dialog is one host; the knowledge editor's preview is another,
  * and both have to compute the same line box or the gutter drifts.
  */
 .md-view {
@@ -139,9 +53,8 @@
   line-height: var(--md-row);
 }
 
-.preview__body {
-  flex: 1;
-  min-height: 0;
+.scroll__body {
+  max-height: 420px;
 }
 
 .md-gutter {

@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/dom'
 import userEvent from '@testing-library/user-event'
-import { soulStep } from '../../js/steps/soul.js'
+import { soulTopic } from '../../js/steps/soul.js'
+import { mountTopic } from '../helpers/mount-topic.js'
 import { loadAgent, getAgent } from '../../js/stores/builder-store.js'
 import { createEmptyAgent } from '../../js/agent/defaults.js'
 import { SOUL_PRESETS, getSoulPreset } from '../../js/data/soul-presets.js'
@@ -18,7 +19,7 @@ let view
 const mount = (agent = createEmptyAgent()) => {
   view?.element.remove()
   loadAgent(agent)
-  view = soulStep()
+  view = mountTopic(soulTopic)
   document.body.appendChild(view.element)
 }
 

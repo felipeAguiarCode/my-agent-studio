@@ -120,9 +120,10 @@ describe('generateConfigJson', () => {
 
   it('exports only the enabled tools, each with its permission', () => {
     const config = JSON.parse(generateConfigJson(createStarterAgent()))
-    expect(config.tools.map((/** @type {{ id: string }} */ tool) => tool.id)).toEqual(['web-search', 'email'])
+    expect(config.tools.map((/** @type {{ id: string }} */ tool) => tool.id)).toEqual(['web-search', 'email', 'crm'])
     expect(config.tools.map((/** @type {{ permission: string }} */ tool) => tool.permission)).toEqual([
       'auto',
+      'ask',
       'ask',
     ])
   })

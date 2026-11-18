@@ -5,7 +5,7 @@ import { hasIcon } from '../../js/icons.js'
 import { GLOSSARY } from '../../js/data/glossary.js'
 import { KEYNOTE } from '../../js/data/keynote.js'
 import { KEYNOTE_TRACKS } from '../../js/data/keynote-tracks.js'
-import { STEPS, getStep } from '../../js/data/steps.js'
+import { MISSIONS, TOPICS, getMission, isMissionId, missionOfTopic } from '../../js/data/journey.js'
 
 /**
  * Widened to strings: the agentic scenery declares its stages as plain keys, and
@@ -187,31 +187,40 @@ describe('keynote', () => {
     }
   })
 
-  it('explains every builder step exactly once', () => {
-    const explained = KEYNOTE.map((slide) => slide.step).filter(Boolean)
-    expect(explained).toEqual(STEPS.map((step) => step.id))
+  /*
+   * In narrative order, not in mission order: the story is Pinocchio's, and the
+   * nose has to grow before the whale. So the comparison is as a set.
+   */
+  it('explains every part of an agent exactly once', () => {
+    const explained = KEYNOTE.map((slide) => slide.topic).filter(Boolean)
+    expect([...explained].sort()).toEqual(TOPICS.map((topic) => topic.id).sort())
   })
 
   /**
-   * The eyebrows are hand-written, so inserting a step renumbers eight of them.
-   * This is what catches the one that gets forgotten.
+   * The eyebrows are hand-written, so moving a topic between missions changes
+   * some of them. This is what catches the one that gets forgotten.
    */
-  it('numbers each step slide the way the sidebar does', () => {
+  it('names, on each topic slide, the mission that holds it', () => {
     for (const slide of KEYNOTE) {
-      if (!slide.step) continue
-      expect(slide.eyebrow, slide.id).toBe(`Etapa ${getStep(slide.step).index}`)
+      if (!slide.topic) continue
+      const mission = missionOfTopic(slide.topic)
+      const expected = isMissionId(mission)
+        ? `Missão ${getMission(mission).index} · ${getMission(mission).label}`
+        : 'Fim da jornada'
+      expect(slide.eyebrow, slide.id).toBe(expected)
     }
   })
 
-  it('does not promise a step count the builder no longer has', () => {
-    const spelled = ['sete', 'oito', 'nove', 'dez']
+  it('does not promise a mission count the builder no longer has', () => {
+    const spelled = ['três', 'quatro', 'cinco', 'seis', 'sete']
     const narration = KEYNOTE.map((slide) => `${slide.story} ${slide.lesson}`)
       .join(' ')
       .toLowerCase()
 
     for (const word of spelled) {
-      const expected = spelled.indexOf(word) + 7 === STEPS.length
-      expect(narration.includes(` ${word} etapas`), word).toBe(expected)
+      const expected = spelled.indexOf(word) + 3 === MISSIONS.length
+      expect(narration.includes(` ${word} missões`), word).toBe(expected)
     }
+    expect(narration).not.toContain(' etapas')
   })
 })

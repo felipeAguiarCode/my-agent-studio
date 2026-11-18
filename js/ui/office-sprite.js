@@ -2,11 +2,10 @@
 /**
  * The hopping figure that sits at a desk.
  *
- * Every agent in this app wears the same portrait: `data/avatars.js` ships one
- * avatar by product decision, so eight desks would otherwise be eight identical
- * bots. The hue is therefore load-bearing rather than decoration, and it is
- * derived from the agent id so the same agent is the same colour on every visit,
- * in every team, with nothing stored to keep in sync.
+ * Each agent sits at its desk as its own emoji (data/emojis.js). The hue below
+ * no longer colours anything: it is a stable number per agent, derived from the
+ * agent id, that staggers the hop so a room of agents never falls into step,
+ * with nothing stored to keep in sync.
  *
  * The hop itself is a CSS animation and never `element.animate()`. Two reasons,
  * both already written down elsewhere in this codebase: the global
@@ -79,13 +78,13 @@ export function hueMap(agentIds) {
  * @param {Object} config
  * @param {string} config.agentId  Drives the timing jitter, and the colour when
  *   no hue is passed in.
- * @param {string | undefined} config.avatarId
+ * @param {string | undefined} config.emoji The agent's face (data/emojis.js).
  * @param {number} [config.hue] Degrees, from hueMap, so a roster has no repeats.
  * @param {number} [config.index]  Desk position; staggers the hop.
  * @param {number} [config.size]
  * @returns {HTMLElement}
  */
-export function officeSprite({ agentId, avatarId, hue: given, index = 0, size = 48 }) {
+export function officeSprite({ agentId, emoji, hue: given, index = 0, size = 48 }) {
   const hue = given ?? hueForAgent(agentId)
 
   return h(
@@ -93,19 +92,17 @@ export function officeSprite({ agentId, avatarId, hue: given, index = 0, size = 
     {
       class: 'sprite',
       /*
-       * avatarArt carries role="img" and an aria-label, so eight sprites would
-       * announce "Avatar Friendly Bot" eight times. The name beside the desk is
+       * Eight sprites are eight faces with a name beside each desk. The name is
        * the real content; this whole subtree is decoration over it.
        */
       'aria-hidden': 'true',
       /*
        * Custom properties cannot go through the `style` object: applyProps does
-       * Object.assign(el.style, …), and assigning style['--sprite-hue'] adds a
+       * Object.assign(el.style, …), and assigning style['--sprite-delay'] adds a
        * plain JS property that never reaches the cascade. setProperty is the
        * only way in, hence the ref.
        */
       ref: (/** @type {HTMLElement} */ el) => {
-        el.style.setProperty('--sprite-hue', `${hue}deg`)
         // 130ms does not divide the cycle, so a room of agents working
         // separately never accidentally falls into step.
         el.style.setProperty('--sprite-delay', `${index * 130}ms`)
@@ -115,7 +112,7 @@ export function officeSprite({ agentId, avatarId, hue: given, index = 0, size = 
       },
     },
     h('span', { class: 'sprite__shadow' }),
-    h('span', { class: 'sprite__body' }, avatarArt(avatarId, size))
+    h('span', { class: 'sprite__body' }, avatarArt(emoji, size))
   )
 }
 

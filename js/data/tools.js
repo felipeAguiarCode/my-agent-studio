@@ -117,12 +117,45 @@ export const TOOL_CATEGORIES = Object.freeze([
 ])
 
 /**
+ * The tools agents are given most often today, shown first when configuring
+ * one ("Principais").
+ *
+ * The list follows what the main agent platforms ship as built-ins and what
+ * their documentation reaches for first: searching and reading the web, a
+ * sandbox to run code, the file system and a shell, Git, MCP as the standard
+ * way to plug in everything else, plain HTTP APIs, retrieval over a knowledge
+ * base, e-mail and team chat as the most common ways out to people, and the
+ * task tracker where agent work is usually handed in. The rest of the
+ * catalogue is one click away under "Todas", and a search always looks at all
+ * of it.
+ *
+ * @type {ReadonlyArray<string>}
+ */
+export const FEATURED_TOOL_IDS = Object.freeze([
+  'web-search',
+  'browser',
+  'code-execution',
+  'files',
+  'terminal',
+  'git',
+  'mcp',
+  'api',
+  'knowledge-base',
+  'email',
+  'chat',
+  'issue-tracker',
+])
+
+/**
  * @typedef {Object} ToolDefinition
  * @property {string} id
  * @property {string} name
  * @property {string} icon
  * @property {string} category      One of TOOL_CATEGORIES.
  * @property {string} description   Plain-language explanation (SPEC 61).
+ * @property {ReadonlyArray<string>} examples The products people know this as
+ *   (GitHub, Slack, Gmail…). Shown on the card and searched, so typing "slack"
+ *   finds the team chat. Names only, as text: no logos (LICENSES.md).
  * @property {string} defaultPurpose Pre-filled purpose when the tool is enabled.
  * @property {ToolPermission} defaultPermission
  * @property {string[]} suggestedRules Usage guardrails offered per tool (SPEC 30).
@@ -135,6 +168,7 @@ export const TOOLS = Object.freeze([
     id: 'web-search',
     name: 'Web Search',
     icon: 'globe',
+    examples: ['Google', 'Bing', 'Brave Search', 'Perplexity'],
     category: 'research',
     description: 'Buscar informação atualizada na internet.',
     defaultPurpose: 'Buscar informação atual e verificar fatos antes de responder.',
@@ -145,6 +179,7 @@ export const TOOLS = Object.freeze([
     id: 'browser',
     name: 'Browser',
     icon: 'app-window',
+    examples: ['Chrome', 'Playwright', 'Puppeteer'],
     category: 'research',
     description: 'Abrir e ler páginas específicas.',
     defaultPurpose: 'Ler páginas indicadas pelo usuário e extrair o conteúdo relevante.',
@@ -155,6 +190,7 @@ export const TOOLS = Object.freeze([
     id: 'knowledge-base',
     name: 'Base de Conhecimento',
     icon: 'folder-tree',
+    examples: ['Notion', 'Confluence', 'SharePoint'],
     category: 'research',
     description: 'Consultar a documentação interna da empresa.',
     defaultPurpose: 'Responder com base nos documentos internos, e não em suposição.',
@@ -168,6 +204,7 @@ export const TOOLS = Object.freeze([
     id: 'documents',
     name: 'Leitor de Documentos',
     icon: 'file-text',
+    examples: ['PDF', 'Word', 'Excel', 'PowerPoint'],
     category: 'research',
     description: 'Ler PDFs, planilhas e apresentações enviadas.',
     defaultPurpose: 'Extrair o conteúdo de arquivos enviados pelo usuário.',
@@ -183,6 +220,7 @@ export const TOOLS = Object.freeze([
     id: 'files',
     name: 'Files',
     icon: 'folder',
+    examples: ['Sistema de arquivos', 'Filesystem MCP'],
     category: 'code',
     description: 'Ler e escrever arquivos do projeto.',
     defaultPurpose: 'Ler e organizar arquivos de trabalho do usuário.',
@@ -193,6 +231,7 @@ export const TOOLS = Object.freeze([
     id: 'terminal',
     name: 'Terminal',
     icon: 'terminal',
+    examples: ['Bash', 'PowerShell', 'zsh'],
     category: 'code',
     description: 'Executar comandos no sistema.',
     defaultPurpose: 'Executar comandos de build, teste e inspeção.',
@@ -203,6 +242,7 @@ export const TOOLS = Object.freeze([
     id: 'code-execution',
     name: 'Code Execution',
     icon: 'cpu',
+    examples: ['Python', 'Node.js', 'Code Interpreter'],
     category: 'code',
     description: 'Rodar código para validar uma hipótese.',
     defaultPurpose: 'Executar trechos de código para verificar resultados.',
@@ -213,6 +253,7 @@ export const TOOLS = Object.freeze([
     id: 'git',
     name: 'Git',
     icon: 'code',
+    examples: ['GitHub', 'GitLab', 'Bitbucket'],
     category: 'code',
     description: 'Ler histórico, criar branches e commits.',
     defaultPurpose: 'Entender o histórico do projeto e registrar mudanças.',
@@ -227,6 +268,7 @@ export const TOOLS = Object.freeze([
     id: 'issue-tracker',
     name: 'Tarefas e Issues',
     icon: 'clipboard-check',
+    examples: ['Jira', 'Linear', 'GitHub Issues', 'Trello'],
     category: 'code',
     description: 'Consultar e atualizar o quadro de tarefas.',
     defaultPurpose: 'Acompanhar o que está em aberto e registrar o andamento.',
@@ -240,6 +282,7 @@ export const TOOLS = Object.freeze([
     id: 'ci-deploy',
     name: 'Build e Deploy',
     icon: 'rocket',
+    examples: ['GitHub Actions', 'Vercel', 'Netlify'],
     category: 'code',
     description: 'Disparar pipelines e acompanhar publicações.',
     defaultPurpose: 'Rodar a esteira de testes e acompanhar o resultado.',
@@ -255,6 +298,7 @@ export const TOOLS = Object.freeze([
     id: 'database',
     name: 'Database',
     icon: 'database',
+    examples: ['PostgreSQL', 'MySQL', 'Supabase', 'MongoDB'],
     category: 'data',
     description: 'Consultar bases de dados.',
     defaultPurpose: 'Consultar dados para embasar análises.',
@@ -265,6 +309,7 @@ export const TOOLS = Object.freeze([
     id: 'spreadsheet',
     name: 'Planilhas',
     icon: 'list-tree',
+    examples: ['Google Sheets', 'Excel', 'Airtable'],
     category: 'data',
     description: 'Ler e preencher planilhas de trabalho.',
     defaultPurpose: 'Consultar e organizar dados que vivem em planilhas.',
@@ -278,6 +323,7 @@ export const TOOLS = Object.freeze([
     id: 'analytics',
     name: 'Métricas do Produto',
     icon: 'chart-line',
+    examples: ['Google Analytics', 'Mixpanel', 'Amplitude'],
     category: 'data',
     description: 'Consultar painéis de uso e comportamento.',
     defaultPurpose: 'Olhar os números de uso antes de opinar sobre o produto.',
@@ -291,6 +337,7 @@ export const TOOLS = Object.freeze([
     id: 'vector-search',
     name: 'Busca Semântica',
     icon: 'search',
+    examples: ['Pinecone', 'pgvector', 'Weaviate'],
     category: 'data',
     description: 'Encontrar trechos por significado, não por palavra exata.',
     defaultPurpose: 'Recuperar o contexto relevante antes de responder.',
@@ -306,6 +353,7 @@ export const TOOLS = Object.freeze([
     id: 'email',
     name: 'Email',
     icon: 'mail',
+    examples: ['Gmail', 'Outlook'],
     category: 'comms',
     description: 'Ler e redigir e-mails.',
     defaultPurpose: 'Redigir e organizar mensagens de e-mail.',
@@ -316,6 +364,7 @@ export const TOOLS = Object.freeze([
     id: 'calendar',
     name: 'Calendar',
     icon: 'calendar',
+    examples: ['Google Calendar', 'Outlook Calendar'],
     category: 'comms',
     description: 'Consultar e organizar compromissos.',
     defaultPurpose: 'Consultar disponibilidade e propor horários.',
@@ -326,6 +375,7 @@ export const TOOLS = Object.freeze([
     id: 'chat',
     name: 'Chat do Time',
     icon: 'messages-square',
+    examples: ['Slack', 'Microsoft Teams', 'Discord'],
     category: 'comms',
     description: 'Ler e enviar mensagens nos canais do time.',
     defaultPurpose: 'Acompanhar o que o time combinou e avisar quando algo mudar.',
@@ -339,6 +389,7 @@ export const TOOLS = Object.freeze([
     id: 'crm',
     name: 'CRM',
     icon: 'handshake',
+    examples: ['HubSpot', 'Salesforce', 'Pipedrive'],
     category: 'comms',
     description: 'Consultar e atualizar o cadastro de clientes.',
     defaultPurpose: 'Ver o histórico do cliente antes de qualquer conversa.',
@@ -354,6 +405,7 @@ export const TOOLS = Object.freeze([
     id: 'image-generation',
     name: 'Image Generation',
     icon: 'image',
+    examples: ['GPT Image', 'Midjourney', 'Imagen'],
     category: 'create',
     description: 'Gerar imagens a partir de descrições.',
     defaultPurpose: 'Criar apoio visual para explicar ideias.',
@@ -364,6 +416,7 @@ export const TOOLS = Object.freeze([
     id: 'slides',
     name: 'Apresentações',
     icon: 'presentation',
+    examples: ['Google Slides', 'PowerPoint', 'Canva'],
     category: 'create',
     description: 'Montar e editar apresentações.',
     defaultPurpose: 'Transformar a conclusão em slides que alguém consegue apresentar.',
@@ -374,6 +427,7 @@ export const TOOLS = Object.freeze([
     id: 'diagrams',
     name: 'Diagramas',
     icon: 'palette',
+    examples: ['Figma', 'Miro', 'Mermaid'],
     category: 'create',
     description: 'Desenhar fluxos, arquiteturas e mapas.',
     defaultPurpose: 'Mostrar em desenho o que a explicação em texto deixa confuso.',
@@ -386,6 +440,7 @@ export const TOOLS = Object.freeze([
     id: 'api',
     name: 'API',
     icon: 'plug',
+    examples: ['REST', 'GraphQL', 'Webhooks'],
     category: 'connect',
     description: 'Chamar serviços externos.',
     defaultPurpose: 'Integrar com serviços externos necessários à tarefa.',
@@ -396,6 +451,7 @@ export const TOOLS = Object.freeze([
     id: 'mcp',
     name: 'Servidor MCP',
     icon: 'layers',
+    examples: ['Model Context Protocol'],
     category: 'connect',
     description: 'Conectar ferramentas externas por um protocolo padrão.',
     defaultPurpose: 'Alcançar as ferramentas que o time já usa, sem integração sob medida.',
@@ -409,6 +465,7 @@ export const TOOLS = Object.freeze([
     id: 'automation',
     name: 'Automações',
     icon: 'zap',
+    examples: ['Zapier', 'n8n', 'Make'],
     category: 'connect',
     description: 'Disparar webhooks e fluxos já montados.',
     defaultPurpose: 'Acionar rotinas que já existem, em vez de refazê-las na mão.',
@@ -422,6 +479,7 @@ export const TOOLS = Object.freeze([
     id: 'cloud-storage',
     name: 'Armazenamento na Nuvem',
     icon: 'hard-drive',
+    examples: ['Google Drive', 'Dropbox', 'OneDrive'],
     category: 'connect',
     description: 'Ler e guardar arquivos em pastas compartilhadas.',
     defaultPurpose: 'Guardar o que foi produzido onde o time consegue achar.',
@@ -435,6 +493,7 @@ export const TOOLS = Object.freeze([
     id: 'secrets',
     name: 'Cofre de Credenciais',
     icon: 'lock',
+    examples: ['1Password', 'HashiCorp Vault'],
     category: 'connect',
     description: 'Buscar segredos necessários para uma tarefa.',
     defaultPurpose: 'Obter a credencial mínima para a tarefa em andamento.',

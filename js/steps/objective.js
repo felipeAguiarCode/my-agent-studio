@@ -1,17 +1,39 @@
 // @ts-check
-/** Step 2 — Objetivo macro (SPEC 18, 19). */
+/** Objetivo macro and how the agent works, in the mission Objetivo (SPEC 18, 19). */
 
-import { h } from '../lib/dom.js'
-import { icon } from '../icons.js'
 import { textField } from '../ui/field.js'
 import { LIMITS } from '../agent/validate.js'
 import { builderStore, updateAgentFields } from '../stores/builder-store.js'
-import { OBJECTIVE_SUGGESTIONS } from '../data/objective-suggestions.js'
-import { section, stepShell } from './step-shell.js'
+import { section } from './step-shell.js'
+import { textList } from '../components/text-list.js'
+import { flowEditor } from '../components/flow-editor.js'
 
-/** @returns {import('./step-shell.js').StepView} */
-export function objectiveStep() {
+/** @returns {import('./step-shell.js').TopicView} */
+export function objectiveTopic() {
   const agent = builderStore.getState().agent
+  const flow = flowEditor()
+  const deliverables = textList({
+    field: 'deliverables',
+    label: 'Entregável',
+    listLabel: 'Entregáveis',
+    inputLabel: 'Novo entregável',
+    placeholder: 'Um resumo em tópicos com os próximos passos.',
+    iconName: 'package',
+    suggestions: ['Resposta direta com os próximos passos', 'Resumo em tópicos', 'Documento em Markdown'],
+  })
+  const metrics = textList({
+    field: 'successMetrics',
+    label: 'Métrica',
+    listLabel: 'Métricas de sucesso',
+    inputLabel: 'Nova métrica',
+    placeholder: 'A pessoa resolve o que veio resolver sem precisar perguntar de novo.',
+    iconName: 'target',
+    suggestions: [
+      'A pessoa resolve o que veio resolver',
+      'Nenhuma Guard Rail é quebrada',
+      'Toda afirmação de fato tem fonte',
+    ],
+  })
 
   const objective = textField({
     label: 'O que este agente existe para fazer?',
@@ -28,43 +50,41 @@ export function objectiveStep() {
     onInput: (value) => updateAgentFields({ objective: value }),
   })
 
-  const suggestions = h(
-    'div',
-    { class: 'suggestion-row' },
-    ...OBJECTIVE_SUGGESTIONS.map((suggestion) =>
-      h(
-        'button',
-        {
-          type: 'button',
-          class: 'suggestion',
-          title: suggestion.example,
-          onclick: () => {
-            // Filling the field is the point of the suggestion: it shows the
-            // shape of a good objective instead of leaving a blank page.
-            const input = /** @type {HTMLTextAreaElement} */ (objective.input)
-            input.value = suggestion.example
-            input.dispatchEvent(new Event('input', { bubbles: true }))
-            input.focus()
-          },
-        },
-        icon(/** @type {any} */ (suggestion.icon), { size: 14 }),
-        suggestion.label
-      )
-    )
-  )
-
-  const element = stepShell(
-    'objective',
+  const sections = [
     section({ title: 'Objetivo macro', emoji: '🎯' }, objective.element),
     section(
       {
-        title: 'Precisa de um ponto de partida?',
-        emoji: '💡',
-        description: 'Escolha um verbo e preencheremos um exemplo que você pode editar.',
+        title: 'Workflow Process',
+        emoji: '🧩',
+        description:
+          'Como ele trabalha, bloco a bloco: o que faz ele começar, as etapas, as ferramentas, as decisões e o que ele entrega. Use o + entre os blocos.',
       },
-      suggestions
-    )
-  )
+      flow.element
+    ),
+    section(
+      {
+        title: 'Entregáveis',
+        emoji: '📋',
+        description: 'O que ele produz quando termina um pedido.',
+      },
+      deliverables.element
+    ),
+    section(
+      {
+        title: 'Métricas de sucesso',
+        emoji: '🏁',
+        description: 'Como saber que ele foi bem. Viram "Você tem sucesso quando" no AGENT.md.',
+      },
+      metrics.element
+    ),
+  ]
 
-  return { element }
+  return {
+    sections,
+    destroy: () => {
+      flow.destroy()
+      deliverables.destroy()
+      metrics.destroy()
+    },
+  }
 }

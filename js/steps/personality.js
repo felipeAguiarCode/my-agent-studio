@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Step 4 — Personalidade (SPEC 22-26).
+ * Personalidade, in the mission Comportamento (SPEC 22-26).
  *
  * Entirely visual, as SPEC 22 and SPEC 74 require: card grids and chips, no
  * dropdowns anywhere. Selection ceilings are explained rather than enforced by
@@ -25,7 +25,8 @@ import {
 import { optionCard, traitChip, wireRadioGroup } from '../ui/option-card.js'
 import { behaviorSlider } from '../ui/slider.js'
 import { showToast } from '../ui/toast.js'
-import { reactiveBlock, section, stepShell } from './step-shell.js'
+import { reactiveBlock, section } from './step-shell.js'
+import { textList } from '../components/text-list.js'
 
 /**
  * @param {number} count
@@ -36,8 +37,8 @@ function counterBadge(count, max) {
   return h('span', { class: 'count-badge', dataset: { full: String(count >= max) } }, `${count}/${max}`)
 }
 
-/** @returns {import('./step-shell.js').StepView} */
-export function personalityStep() {
+/** @returns {import('./step-shell.js').TopicView} */
+export function personalityTopic() {
   const toneCount = h('span')
   const traitCount = h('span')
 
@@ -206,8 +207,16 @@ export function personalityStep() {
     }
   )
 
-  const element = stepShell(
-    'personality',
+  const phrases = textList({
+    field: 'phrases',
+    label: 'Frase',
+    listLabel: 'Exemplos de fala',
+    inputLabel: 'Nova frase',
+    placeholder: 'Boa pergunta. Vamos por partes: o que você já tentou?',
+    iconName: 'message-square',
+  })
+
+  const sections = [
     section(
       {
         title: 'Tom de voz',
@@ -241,16 +250,25 @@ export function personalityStep() {
       presets,
       sliders,
       summary.element
-    )
-  )
+    ),
+    section(
+      {
+        title: 'Exemplos de fala',
+        emoji: '💬',
+        description: 'Frases que ele diria. Mostram o tom melhor do que qualquer adjetivo.',
+      },
+      phrases.element
+    ),
+  ]
 
   return {
-    element,
+    sections,
     destroy: () => {
       tones.destroy()
       styles.destroy()
       traits.destroy()
       summary.destroy()
+      phrases.destroy()
     },
   }
 }

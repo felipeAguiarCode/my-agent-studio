@@ -109,7 +109,7 @@ export function agentBench({ team, onSeat }) {
               'aria-label': `Sentar no time: ${name}`,
               onclick: () => onSeat(agent.id),
             },
-            avatarArt(agent.avatarId, 32),
+            avatarArt(agent.emoji, 32),
             h(
               'span',
               { class: 'bench__text' },

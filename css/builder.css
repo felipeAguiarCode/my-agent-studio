@@ -1,233 +1,4 @@
-/* Step trail, avatar portrait, step sections, rules, tools, library (SPEC 13, 15, 27, 92, 93). */
-
-/* ------------------------------ step trail ----------------------------- */
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.steps {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-}
-
-.steps__item {
-  position: relative;
-}
-
-/* The connector line that makes the trail read as a sequence. */
-.steps__item:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  left: 25px;
-  top: 40px;
-  bottom: -2px;
-  width: 1.5px;
-  background: var(--border-default);
-  transition: left var(--duration-panel) var(--ease-out);
-}
-
-.step {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  text-align: left;
-  color: var(--text-secondary);
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.step:hover {
-  background: var(--surface-muted);
-  color: var(--text-primary);
-}
-
-.step__dot {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-default);
-  background: var(--surface);
-  color: var(--text-secondary);
-  transition:
-    background-color var(--duration-base) var(--ease-out),
-    border-color var(--duration-base) var(--ease-out),
-    color var(--duration-base) var(--ease-out),
-    box-shadow var(--duration-base) var(--ease-out);
-}
-
-.step[data-complete='true'] .step__dot {
-  border-color: transparent;
-  color: var(--accent-deep);
-  background: var(--accent-soft-strong);
-}
-
-/* SPEC 13: only the active step gets the stronger visual treatment. */
-.step[data-active='true'] {
-  color: var(--text-primary);
-  background: var(--accent-soft);
-}
-
-.step[data-active='true'] .step__dot {
-  border-color: transparent;
-  color: var(--text-on-accent);
-  background: var(--gradient-primary);
-  box-shadow: 0 0 0 3px var(--accent-soft-strong);
-}
-
-.step__body {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.step__label {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  font-size: var(--text-label);
-  font-weight: var(--weight-medium);
-}
-
-.step[data-active='true'] .step__label {
-  font-weight: var(--weight-label);
-}
-
-.step__index {
-  font-size: 11px;
-  color: var(--text-disabled);
-  font-variant-numeric: tabular-nums;
-}
-
-.step__hint {
-  font-size: var(--text-helper);
-  color: var(--text-muted);
-}
-
-/*
- * The rail's label tooltip. It lives on <body> rather than inside the rail,
- * because the rail clips horizontally to avoid a scrollbar and would cut the
- * bubble off. Fixed positioning is set from the hovered button's rect.
- */
-.rail-tip {
-  position: fixed;
-  z-index: var(--z-toast);
-  transform: translateY(-50%);
-  padding: 5px 10px;
-  border-radius: var(--radius-md);
-  background: var(--text-primary);
-  color: var(--surface);
-  font-size: var(--text-helper);
-  font-weight: var(--weight-label);
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: var(--shadow-md);
-}
-
-.rail-tip[hidden] {
-  display: none;
-}
-
-/* -------------------------------- rail --------------------------------- */
-
-.sidebar[data-collapsed='true'] .step {
-  justify-content: center;
-  padding: var(--space-2) 0;
-}
-
-.sidebar[data-collapsed='true'] .step__body {
-  display: none;
-}
-
-.sidebar[data-collapsed='true'] .steps__item:not(:last-child)::before {
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.sidebar__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  margin-top: auto;
-  border-radius: var(--radius-md);
-  color: var(--text-muted);
-  font-size: var(--text-helper);
-  font-weight: var(--weight-label);
-}
-
-.sidebar__toggle:hover {
-  background: var(--surface-muted);
-  color: var(--text-primary);
-}
-
-.sidebar__toggle-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  flex: none;
-  transition: transform var(--duration-panel) var(--ease-out);
-}
-
-.sidebar[data-collapsed='false'] .sidebar__toggle-icon {
-  transform: rotate(180deg);
-}
-
-.sidebar[data-collapsed='true'] .sidebar__toggle {
-  justify-content: center;
-  padding: var(--space-2) 0;
-}
-
-.sidebar[data-collapsed='true'] .sidebar__toggle-label {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .sidebar {
-    flex-direction: row;
-  }
-
-  .steps {
-    flex-direction: row;
-    gap: var(--space-1);
-    min-width: max-content;
-  }
-
-  .steps__item:not(:last-child)::before {
-    display: none;
-  }
-
-  .step {
-    flex-direction: row;
-    align-items: center;
-    white-space: nowrap;
-    padding: 6px 10px;
-  }
-
-  .step__hint,
-  .sidebar__toggle {
-    display: none;
-  }
-}
+/* Mission frame, sections, the gradient ring, rules, tools, knowledge, memory, export, home and library (SPEC 15, 27, 92, 93). The journey's own pieces (mission bar, quest banner, character sheet) are in journey.css. */
 
 /* ------------------------------- step view ----------------------------- */
 
@@ -396,14 +167,7 @@
   margin: 0 0 var(--space-4);
 }
 
-/* -------------------------------- portrait ----------------------------- */
-
-.portrait {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-}
+/* ---------------------------- gradient ring ---------------------------- */
 
 .gradient-ring {
   display: inline-flex;
@@ -457,25 +221,6 @@
   border-radius: var(--radius-pill);
   background: var(--surface);
   padding: 3px;
-}
-
-.avatar-art {
-  border-radius: var(--radius-pill);
-}
-
-.portrait__identity {
-  text-align: center;
-}
-
-.portrait__name {
-  font-size: var(--text-section-title);
-  font-weight: var(--weight-section);
-  letter-spacing: -0.01em;
-}
-
-.portrait__description {
-  margin-top: 2px;
-  max-width: 42ch;
 }
 
 /* --------------------------------- rules ------------------------------- */
@@ -652,36 +397,9 @@
 
 .tool-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--space-3);
-  align-items: start;
-}
-
-.tool-cell {
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius-lg);
-}
-
-.tool-cell[data-enabled='true'] {
-  border: 1px solid var(--accent);
-  background: var(--surface);
-  overflow: hidden;
-}
-
-.tool-cell[data-enabled='true'] .option-card {
-  border: none;
-  box-shadow: none;
-  border-radius: 0;
-}
-
-.tool-config {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border-top: 1px dashed var(--border-default);
-  background: var(--surface-secondary);
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  align-items: stretch;
 }
 
 .tool-config__rules {
@@ -689,47 +407,6 @@
   flex-direction: column;
   gap: 6px;
   margin-top: var(--space-1);
-}
-
-/* The three permission cards sit tight together, as one control. */
-.tool-permission {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.tool-permission .option-card {
-  padding: var(--space-2) var(--space-3);
-}
-
-.tool-permission .option-card__icon {
-  width: 26px;
-  height: 26px;
-}
-
-.tool-cell__head {
-  display: flex;
-  align-items: flex-start;
-}
-
-.tool-cell__head .option-card {
-  flex: 1;
-  min-width: 0;
-}
-
-.tool-cell__remove {
-  display: inline-flex;
-  flex: none;
-  align-self: center;
-  padding: 8px;
-  margin-right: 6px;
-  border-radius: var(--radius-md);
-  color: var(--text-disabled);
-}
-
-.tool-cell__remove:hover {
-  color: var(--danger);
-  background: var(--danger-soft);
 }
 
 /* Dashed, so it reads as "add one" rather than as a tool that exists. */

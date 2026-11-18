@@ -547,23 +547,13 @@
   }
 }
 
-/* -------------------------------- picker --------------------------------- */
+/* ------------------------------ the dropdown ------------------------------ */
 
 /*
- * The one block you use rather than read: a rail of companies, and the shelf
- * behind whichever is pressed.
- *
- * The shelf has a floor. Without it the column's height would track whichever
- * company has the most models, and because the stage centres its row, picking a
- * company with three models after one with four would shift the whole
- * composition, puppet included, up by half a row. A list that moves the drawing
- * when you read it is worse than a list with a gap at the bottom.
+ * The company dropdown of the production line (`assembly`): a plain labelled
+ * <select>, drawn to match the app's inputs. The class names are older than the
+ * block that uses them now.
  */
-
-.knote--picker {
-  /* The block owns its clicks; see OWN_CLICK in js/ui/keynote.js. */
-  cursor: default;
-}
 
 .knote-picker__field {
   display: block;
@@ -609,105 +599,6 @@
 
 .knote-picker__select:focus + .knote-picker__caret {
   color: var(--accent);
-}
-
-.knote-picker__shelf {
-  margin-top: var(--space-3);
-}
-
-/*
- * Two lines held open whether the sentence needs them or not. Both floors here
- * are the same idea as the shelf comment above: every company has to occupy the
- * same height, or reading the list moves the drawing next to it.
- */
-.knote-picker__note {
-  min-height: 36px;
-  margin-bottom: var(--space-2);
-  font-size: var(--text-helper);
-  line-height: var(--leading-normal);
-  color: var(--text-secondary);
-}
-
-.knote-picker__models {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  list-style: none;
-  /*
-   * Four rows and their three gaps, at the height a two line description takes.
-   * The descriptions are the companies' own words now, and several of them do
-   * not fit on one line, so the floor is measured on the taller row.
-   */
-  min-height: 326px;
-}
-
-.knote-picker__model {
-  padding: 8px 11px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-secondary);
-}
-
-.knote-picker__model[data-pick='true'] {
-  border-color: transparent;
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 1.5px var(--accent);
-}
-
-.knote-picker__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.knote-picker__name {
-  font-size: var(--text-label);
-  font-weight: var(--weight-label);
-  color: var(--text-primary);
-}
-
-.knote-picker__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  font-size: 11px;
-  font-weight: var(--weight-label);
-  letter-spacing: 0.02em;
-  color: var(--accent-deep);
-}
-
-.knote-picker__use {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--text-helper);
-  line-height: var(--leading-normal);
-  color: var(--text-secondary);
-}
-
-.knote-picker__source {
-  margin-top: var(--space-2);
-  font-size: 11px;
-  line-height: var(--leading-normal);
-  color: var(--text-muted);
-}
-
-.knote-picker__footnote {
-  margin-top: var(--space-3);
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-/*
- * Stacked, the shelf is under the rail rather than beside anything, so the floor
- * that keeps the desktop composition still is just dead space here.
- */
-@media (max-width: 1000px) {
-  .knote-picker__note,
-  .knote-picker__models {
-    min-height: 0;
-  }
 }
 
 /* ------------------------------- tradeoff -------------------------------- */
@@ -907,5 +798,219 @@
 
   .knote-tradeoff__bridge {
     display: none;
+  }
+}
+
+/* -------------------------------- acronym -------------------------------- */
+
+/*
+ * LLM, spelled out (ui/keynote-blocks.js, `acronym`): each initial large over
+ * its word, the word repeating it in colour, and the translation under the row,
+ * small and quiet.
+ */
+.knote-acronym__row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: var(--space-2) 0 0;
+}
+
+.knote-acronym__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 8px 12px;
+  border: 1px solid var(--journey-accent-line, #e4ddfb);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(76, 52, 160, 0.08);
+}
+
+.knote-acronym__letter {
+  font-size: 54px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  background: linear-gradient(135deg, #7c3aed, #d946ef 55%, #ff2d95);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.knote-acronym__word {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.knote-acronym__initial {
+  color: var(--accent, #7c3aed);
+}
+
+.knote-acronym__translation {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text-muted, var(--text-secondary));
+}
+
+/* ---------------------------- production line ---------------------------- */
+
+/*
+ * The belt of brains (ui/keynote-blocks.js, `assembly`). The brains sit still,
+ * because a moving button is a button nobody can click; the belt's surface runs
+ * under them instead, and stops with "reduzir movimento".
+ */
+.knote--assembly {
+  cursor: default;
+}
+
+.knote-line {
+  position: relative;
+  margin-top: var(--space-3);
+  padding: 8px 8px 16px;
+}
+
+.knote-line__belt {
+  position: absolute;
+  inset: auto 0 0;
+  height: 18px;
+  border-radius: 9px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 14px, rgba(255, 255, 255, 0.16) 14px 17px),
+    #3a3d45;
+  background-size: 34px 100%, auto;
+  box-shadow: inset 0 2px 0 #5a5e68;
+  animation: knote-belt 0.9s linear infinite;
+}
+
+@keyframes knote-belt {
+  to {
+    background-position: 34px 0, 0 0;
+  }
+}
+
+.knote-line__brains {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.knote-line__brain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 6px 8px;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 3px 0 rgba(16, 16, 16, 0.08);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.knote-line__brain:hover {
+  transform: translateY(-3px);
+  border-color: var(--brain-line, var(--border-strong));
+  box-shadow: 0 6px 14px rgba(16, 16, 16, 0.12);
+}
+
+.knote-line__brain[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft, rgba(124, 58, 237, 0.15));
+}
+
+.knote-line__disc {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--brain, #7c3aed) 16%, #fff);
+  color: var(--brain, #7c3aed);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--brain, #7c3aed) 30%, transparent);
+}
+
+.knote-line__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.knote-line__name {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.knote-line__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.knote-line__level {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.knote-line__level > span {
+  width: 9px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-subtle);
+}
+
+.knote-line__level > span[data-on='true'] {
+  background: var(--accent);
+}
+
+.knote-line__pick {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fff3c4;
+  color: #7a5a00;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.knote-line__status {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-helper);
+  font-weight: var(--weight-label);
+  color: var(--text-secondary);
+}
+
+/* The copy that flies from the belt to the puppet's head. */
+.knote-line__flyer {
+  position: fixed;
+  z-index: 10;
+  margin: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knote-line__belt {
+    animation: none;
+  }
+
+  .knote-line__brain,
+  .knote-line__brain:hover {
+    transform: none;
+    transition: none;
   }
 }

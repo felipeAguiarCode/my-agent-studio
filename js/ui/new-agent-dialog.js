@@ -18,13 +18,9 @@
 
 import { h, on } from '../lib/dom.js'
 import { icon } from '../icons.js'
-import { currentRoute, navigate, reloadRoute } from '../router.js'
-import { parseAgentJson } from '../agent/transfer.js'
-import { setPendingAgent } from '../stores/pending-agent.js'
+import { navigate } from '../router.js'
+import { importAgentFile } from './import-agent.js'
 import { openTemplateGallery } from './template-gallery.js'
-import { showToast } from './toast.js'
-import { logger } from '../lib/logger.js'
-import { trackEvent } from '../lib/analytics.js'
 
 /**
  * @typedef {Object} Choice
@@ -58,31 +54,9 @@ export function openNewAgentDialog() {
   async function importFile() {
     const file = fileInput.files?.[0]
     if (!file) return
-
-    try {
-      const agent = parseAgentJson(await file.text())
-      setPendingAgent(agent)
-      trackEvent('agent_created', { source: 'import' })
-      close()
-
-      // The address may already be the right one, in which case assigning the
-      // hash would do nothing and the import would vanish silently.
-      if (currentRoute().name === 'new') reloadRoute()
-      else navigate('/studio/new')
-
-      showToast({
-        message: agent.name ? `${agent.name} importado.` : 'Agente importado.',
-        variant: 'success',
-      })
-    } catch (error) {
-      logger.warn('Agent import failed', error)
-      showToast({
-        message: error instanceof Error ? error.message : 'Não foi possível ler o arquivo.',
-        variant: 'error',
-      })
-      // Let the same file be picked again after a failure.
-      fileInput.value = ''
-    }
+    if (await importAgentFile(file)) close()
+    // Let the same file be picked again after a failure.
+    else fileInput.value = ''
   }
 
   on(fileInput, 'change', () => {
@@ -94,7 +68,7 @@ export function openNewAgentDialog() {
     {
       iconName: 'pencil',
       label: 'Começar do zero',
-      description: 'Nove etapas em branco, do nome ao export. Você decide tudo.',
+      description: 'Cinco missões em branco, do nome ao export. Você decide tudo.',
       onPick: () => {
         close()
         navigate('/studio/new')
@@ -103,7 +77,7 @@ export function openNewAgentDialog() {
     {
       iconName: 'sparkles',
       label: 'Usar um modelo',
-      description: 'Agentes completos, com objetivo, personalidade, regras e ferramentas já definidos.',
+      description: 'Personagens prontos, com classe, objetivo, personalidade, regras e ferramentas já definidos.',
       onPick: () => {
         close()
         openTemplateGallery()
@@ -112,7 +86,7 @@ export function openNewAgentDialog() {
     {
       iconName: 'hard-drive',
       label: 'Importar JSON',
-      description: 'Retome um agente exportado daqui, de outro navegador ou de um colega.',
+      description: 'Continue um save: um agente exportado daqui, de outro navegador ou de um colega.',
       onPick: () => fileInput.click(),
     },
   ]
@@ -150,11 +124,11 @@ export function openNewAgentDialog() {
     h(
       'div',
       { class: 'dialog__body' },
-      h('h2', { class: 'dialog__title section-title', id: 'new-agent-title' }, 'Como você quer começar?'),
+      h('h2', { class: 'dialog__title section-title', id: 'new-agent-title' }, 'Como você quer começar a jornada?'),
       h(
         'p',
         { class: 'dialog__description' },
-        'Tudo é editável depois, seja qual for o caminho.'
+        'Tudo é editável depois, seja qual for o caminho. O progresso fica salvo neste navegador.'
       ),
       list
     ),

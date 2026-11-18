@@ -1,5 +1,5 @@
 // @ts-check
-/** Step 7 — Memória (SPEC 31, 32, 33). */
+/** Memória, in the mission Conhecimento (SPEC 31, 32, 33). */
 
 import { h, on, setChildren } from '../lib/dom.js'
 import { icon } from '../icons.js'
@@ -19,10 +19,10 @@ import {
   toggleRemember,
 } from '../stores/builder-store.js'
 import { optionCard, traitChip, wireRadioGroup } from '../ui/option-card.js'
-import { reactiveBlock, section, stepShell } from './step-shell.js'
+import { reactiveBlock, section } from './step-shell.js'
 
-/** @returns {import('./step-shell.js').StepView} */
-export function memoryStep() {
+/** @returns {import('./step-shell.js').TopicView} */
+export function memoryTopic() {
   const types = reactiveBlock(
     (state) => state.agent.memory.type,
     (container) => {
@@ -196,8 +196,7 @@ export function memoryStep() {
     }
   )
 
-  const element = stepShell(
-    'memory',
+  const sections = [
     section({ title: 'Quanto ele deve lembrar?', emoji: '⏳' }, types.element),
     section(
       {
@@ -219,11 +218,11 @@ export function memoryStep() {
         description: 'Estas restrições entram no documento final e valem sempre.',
       },
       restrictions.element
-    )
-  )
+    ),
+  ]
 
   return {
-    element,
+    sections,
     destroy: () => {
       types.destroy()
       kinds.destroy()

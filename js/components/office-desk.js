@@ -134,7 +134,7 @@ export function officeDesk({
         ? h('span', { class: 'desk__step', 'aria-hidden': 'true' }, String(step))
         : null,
       agent
-        ? officeSprite({ agentId: member.agentId, avatarId: agent.avatarId, hue, index, size })
+        ? officeSprite({ agentId: member.agentId, emoji: agent.emoji, hue, index, size })
         : emptySprite(),
       h('span', { class: 'desk__slab' })
     ),

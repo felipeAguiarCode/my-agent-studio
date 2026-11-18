@@ -52,6 +52,19 @@ export function generateConfigJson(agent) {
     description: agent.description ?? '',
     objective: agent.objective,
     avatar: agent.avatarId ?? '',
+    emoji: agent.emoji ?? '',
+    model: agent.model ? { vendor: agent.model.vendor, name: agent.model.name } : null,
+    vibe: agent.vibe ?? '',
+    experience: agent.experience ?? '',
+    deliverables: agent.deliverables ?? [],
+    workflow: (agent.workflow ?? []).map((node) => ({
+      type: node.type,
+      title: node.title,
+      detail: node.detail ?? '',
+      ...(node.toolId ? { toolId: node.toolId } : {}),
+    })),
+    phrases: agent.phrases ?? [],
+    successMetrics: agent.successMetrics ?? [],
     soul: {
       mission: agent.soul.mission,
       essence: agent.soul.essence,
@@ -184,7 +197,7 @@ function standaloneDoc(title, body) {
 
 const REFERENCES_README = `${joinBlocks(
   heading(1, 'References'),
-  'Cada arquivo desta pasta é um documento que o agente deve consultar. Os que vieram do Agent Studio saíram da etapa Conhecimento; acrescente aqui o que mais fizer sentido: guias de estilo, políticas internas, exemplos de resposta, glossários.',
+  'Cada arquivo desta pasta é um documento que o agente deve consultar. Os que vieram do Agent Studio saíram da missão Conhecimento; acrescente aqui o que mais fizer sentido: guias de estilo, políticas internas, exemplos de resposta, glossários.',
   'Arquivos em Markdown funcionam melhor, porque o agente consegue citá-los diretamente.'
 )}\n`
 

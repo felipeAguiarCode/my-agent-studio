@@ -304,7 +304,7 @@ export const KEYNOTE_AGENTIC = Object.freeze([
           {
             iconName: 'circle-help',
             label: 'Quando a confiança cai',
-            text: 'Um agente que sabe dizer que está inseguro pode pedir ajuda em vez de chutar. É o slider "diante da dúvida" da etapa Personalidade, e ele só serve se houver para quem perguntar.',
+            text: 'Um agente que sabe dizer que está inseguro pode pedir ajuda em vez de chutar. É o slider "diante da dúvida" da missão Comportamento, e ele só serve se houver para quem perguntar.',
           },
           {
             iconName: 'clock',

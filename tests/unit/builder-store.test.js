@@ -53,8 +53,9 @@ describe('navigation', () => {
     for (let i = 0; i < 10; i += 1) goToNextStep()
     expect(builderStore.getState().step).toBe('export')
 
+    // The finale comes right after the last mission.
     goToPreviousStep()
-    expect(builderStore.getState().step).toBe('memory')
+    expect(builderStore.getState().step).toBe('behavior')
   })
 
   it('sets a step directly', () => {

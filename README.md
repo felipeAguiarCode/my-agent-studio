@@ -72,17 +72,17 @@ de build.
 
 ```
 index.html            Único HTML; todas as rotas vivem atrás do hash
-css/                  tokens · base · layout · components · builder · preview
+css/                  tokens · base · layout · components · builder · journey · preview
 js/
   main.js             Bootstrap: shell, rotas, autosave
   router.js           #/  #/studio  #/studio/new  #/studio/:id
   agent/              Modelo, defaults, validação, Markdown, arquivos, exportação
-  data/               Catálogos: etapas, tons, traços, ferramentas, avatares...
+  data/               Catálogos: jornada, tons, traços, ferramentas, emojis...
   lib/                dom · store · storage · zip · debounce · uuid · logger
   stores/             Estado do builder, biblioteca de agentes, autosave
   ui/                 Primitivas: cards, chips, slider, toast, dialog, paleta
-  components/         Header, sidebar, preview, regras ordenáveis, cards
-  steps/              As nove etapas
+  components/         Header, trilho de missões, banner, ficha, regras, cards
+  steps/              Os nove tópicos e a moldura das missões
   team/               Modelo do time, defaults, Markdown, exportação
   views/              Home, biblioteca, builder, times, escritório
 tests/                unit · component · e2e
@@ -92,24 +92,121 @@ tests/                unit · component · e2e
 
 O objeto `Agent` é a **única fonte de verdade**. Markdown, `config.json` e a
 árvore de arquivos exportada são sempre derivados dele, nunca armazenados. É por
-isso que o preview pode ser regenerado a cada tecla digitada sem risco de
-divergir do que será exportado.
+isso que o Markdown da ficha pode ser regenerado a cada tecla digitada sem
+risco de divergir do que será exportado. O mesmo vale para a camada de jogo: XP,
+nível, missões cumpridas e atributos são lidos do agente toda vez
+(`js/agent/journey.js`) e nunca gravados.
+
+## A jornada de criação
+
+Criar um agente é criar um personagem de jogo. A tela tem três colunas:
+
+- **Trilho de missões**, à esquerda: um ícone por missão, com a barra do quanto
+  dela já foi feito e um selo quando está concluída, e o foguete do final.
+- **A missão**, no centro: o robô guia num banner de paisagem pixel diz do que
+  ela trata, e embaixo vêm as seções de sempre.
+- **A ficha do personagem**, à direita: o emoji do agente flutuando num palco,
+  com um dado que sorteia outro; ao lado, três ações rápidas em ícones (abrir o
+  `AGENT.md`, ao vivo, num diálogo com copiar e baixar; salvar o arquivo do
+  agente; e importar um); a fala do agente, montada com o nome, o objetivo e o
+  tom; e o **Sumário**, uma linha por parte do agente, cada uma com o seu ícone e um lápis
+  que leva à missão dela. Na linha de ferramentas, passar o mouse lista cada uma
+  com ícone e permissão. O ponto no botão de salvar mostra o estado do autosave.
+
+As nove partes de um agente continuam as mesmas, agrupadas em cinco missões
+(`js/data/journey.js`):
+
+| Missão | O que tem dentro |
+| --- | --- |
+| 1. Identidade | Nome, descrição curta, o **cérebro** (empresa e modelo) e a dica **Precisa de um ponto de partida?** |
+| 2. Objetivo | Objetivo, o **Workflow Process** em blocos, entregáveis, métricas de sucesso e Soul |
+| 3. Conhecimento | Base de conhecimento e Memória |
+| 4. Ferramentas | Catálogo com os produtos de mercado de cada ferramenta, abrindo nas **Principais**, e a configuração das equipadas |
+| 5. Comportamento | Tom, estilo de resposta, traços, sliders, exemplos de fala e Guard Rails |
+| Final | Exportar: um arquivo Markdown, ajustado para a ferramenta escolhida |
+
+Cada missão vale 100 XP, divididos entre objetivos que só contam com uma escolha
+de verdade: um agente novo começa em 0 XP, mesmo nascendo com as quatro regras
+padrão. Concluir uma missão dá um toast, confete e o robô comemorando, e o
+trilho marca a missão como concluída; com "reduzir movimento" ligado, só o toast
+e a marca.
+Nada disso trava nada: a ordem é livre e só nome e objetivo bloqueiam a
+exportação.
+
+A dica **Precisa de um ponto de partida?**, na primeira tela, abre uma janela com
+os perfis de agente (ensinar, pesquisar, automatizar, variáveis…, de
+`js/data/objective-suggestions.js`); escolher um preenche o objetivo com um
+exemplo para editar na missão Objetivo.
+
+O **Workflow Process** é um editor de nós minimalista, no espírito do n8n: blocos
+empilhados num canvas pontilhado, ligados por uma linha, com um **+** em cada
+junção que abre o seletor de blocos — gatilho, etapa, ferramenta, condição,
+aprovação, memória e entrega (`js/data/flow-blocks.js`). Cada bloco se edita no
+lugar, sobe, desce e sai; o gatilho oferece os jeitos de começar (mensagem,
+agenda, webhook, evento, manual) e o bloco de ferramenta escolhe entre as
+equipadas. É uma coluna de propósito: completa no teclado e lida de cima para
+baixo no `AGENT.md` exatamente como aparece na tela. Os 66 modelos já chegam
+com o seu fluxo, escrito para o trabalho de cada um, do gatilho à entrega
+(`js/data/template-workflows.js`).
+
+Na missão **Ferramentas**, escolher e configurar ficam separados. O catálogo é
+uma grade de cartões, cada um com os produtos que a ferramenta cobre (GitHub e
+GitLab, Slack e Teams, Gmail e Outlook…), e a busca encontra pelo nome do
+produto. Acima dele, as equipadas em chips; abaixo, a seção **Configuração** só
+com as equipadas: para que serve, a liberdade num seletor de três opções e os
+cuidados.
+
+O cérebro é escolhido em dois passos: a empresa (21 delas: Anthropic, OpenAI,
+Google, Meta, xAI, DeepSeek, Mistral, Alibaba, Moonshot AI, Amazon, Cohere,
+Z.ai, MiniMax, NVIDIA, Microsoft, ByteDance, Tencent, Baidu, IBM, StepFun e
+Liquid AI, com "Sem modelo definido" como último cartão) e depois um dos
+modelos dela, 78 ao todo: a geração atual primeiro, a anterior depois, o mais
+indicado marcado e uma barrinha de nível de 1 a 5 em cada modelo. A prateleira
+é a mesma do keynote (`js/data/llm-vendors.js`), que mostra só os quatro
+primeiros de cada empresa e o mais indicado (`keynoteShelf`). Os modelos dos
+templates são da geração atual de cada empresa. Passar o
+mouse num modelo abre, acima do mouse, uma janela com os números dele
+(`js/data/model-stats.js`): o custo médio por milhão de tokens (3 de entrada
+para 1 de saída), entrada, saída e cache, quanto custa uma tarefa típica, o
+contexto, a saída máxima e a velocidade, com a fonte e a data da conferência.
+O que a empresa não publica aparece como "não publicado". Os mesmos números são
+a descrição acessível de cada cartão, e o teclado abre a janela no cartão
+focado. Cada empresa aparece com o seu logotipo oficial
+(`js/data/vendor-logos.js`, do LobeHub Icons), a única exceção do app à regra
+de não distribuir marcas de terceiros; ver `LICENSES.md`. O modelo escolhido
+aparece no Sumário com o logo da empresa, e entra no `AGENT.md` (**Model**) e
+no `config.json`.
+
+O emoji vai para o frontmatter do `AGENT.md`, e é o rosto do
+agente na biblioteca, na bancada e no escritório do time. A home mostra a marca do
+estúdio: o robô branco num disco em degradê roxo e rosa, dentro do anel animado
+(`js/ui/studio-mark.js`). Agentes de
+antes do emoji ganham 🤖. Os robôs pixel (`assets/characters`) são arte do
+próprio projeto, gerada por `tools/sprites/generate_assets.py`.
 
 ## Começando um agente
 
 **Criar novo agente** pergunta por onde começar:
 
-- **Do zero**, com as nove etapas em branco.
-- **A partir de um modelo**: são 45 agentes completos, com objetivo,
-  personalidade, Guard Rails, ferramentas e memória já preenchidos, do revisor de
-  código ao roteirista de stories. A home mostra seis; **Ver todos os modelos**
-  abre a galeria, paginada de seis em seis, com setas, teclado, arrastar e os
+- **Do zero**, com as cinco missões em branco.
+- **A partir de um modelo**: são 66 agentes completos, do revisor de código ao
+  roteirista de stories, passando por atividades de desenvolvimento (testes,
+  refatoração, depuração, pull requests, dependências, migrações de banco),
+  deploy (release, deploy gradual, CI/CD, Kubernetes), configuração (ambiente,
+  infra como código, segredos, observabilidade, lint e formatação) e automações
+  (relatório semanal, leads, planilhas, notas fiscais, onboarding, agenda).
+  Completos quer dizer 500 XP de saída: objetivo, Soul, personalidade, Guard
+  Rails, pelo menos três ferramentas, conhecimento e memória, o cérebro
+  escolhido para o trabalho e o custo dele, entregáveis, métricas de sucesso,
+  exemplos de fala e o workflow, o que `tests/unit/template-completeness.test.js`
+  confere em cada um. A home mostra seis; **Ver todos os modelos** abre a
+  galeria, paginada de seis em seis, com setas, teclado, arrastar e os
   pontinhos de sempre.
 - **Importando um JSON** exportado daqui, de outro navegador ou de outra pessoa.
 
 ## Ferramentas e comportamento
 
-A etapa **Ferramentas** declara 26 ferramentas em seis categorias, com busca,
+A missão **Ferramentas** declara 26 ferramentas em seis categorias, com busca,
 filtro por categoria e um alternador de "só as ativas". Cada uma que você liga
 pergunta três coisas, nesta ordem: para que serve, **quanta liberdade tem**
 (`Pergunta antes` · `Usa sozinho` · `Só leitura`) e o que evitar. A permissão é a
@@ -125,14 +222,14 @@ automaticamente, sem perder nada do que já estava configurado. Isso vive em um 
 lugar, `js/agent/tool-catalogue.js`, usado tanto pela biblioteca quanto pela
 importação.
 
-A etapa **Memória** separa dois eixos que costumam ser confundidos. *Quanto ele
+A **Memória** (missão Conhecimento) separa dois eixos que costumam ser confundidos. *Quanto ele
 deve lembrar* é a retenção: sem memória, de sessão, persistente ou seletiva.
 *Tipos de memória* é a forma: **janela de contexto**, **episódica**, **semântica**,
 **procedimental** e **busca em base**. A janela vem marcada e não sai, porque não é
 uma escolha: é o único lugar em que o modelo lê, e as outras quatro são maneiras
 de trazer a coisa certa de volta para dentro dela na hora certa.
 
-Em **Comportamento** (etapa Personalidade) são nove sliders, cinco perfis prontos
+Em **Comportamento** (missão de mesmo nome) são nove sliders, cinco perfis prontos
 (Equilibrado, Criativo, Rigoroso, Executivo, Didático), um botão para voltar ao
 padrão e uma frase que lê os nove de volta em português. Adicionar um slider é uma
 entrada em `js/data/behavior-sliders.js`: defaults, validação, `config.json` e
@@ -140,14 +237,14 @@ importação leem todos de lá.
 
 ## Soul e conhecimento
 
-A etapa **Soul** abre com sete **souls base** — Suporte Empático, Analista
+A **Soul** (missão Objetivo) abre com sete **souls base** — Suporte Empático, Analista
 Técnico, Tutor Socrático, Parceiro Criativo, Guardião Cauteloso, Consultor
 Executivo, Construtor Pragmático. Um clique preenche missão, essência, filosofia e
 valores, e tudo continua editável. É o mesmo gesto dos perfis de comportamento,
-uma etapa antes, e vive em `js/data/soul-presets.js`. Um preset escreve só a Soul:
-tom, traços e sliders continuam sendo escolha da etapa 4.
+noutra missão, e vive em `js/data/soul-presets.js`. Um preset escreve só a Soul:
+tom, traços e sliders continuam sendo escolha da missão Comportamento.
 
-A etapa **Conhecimento** é o material de consulta que viaja com o agente — vale
+O **Conhecimento** é o material de consulta que viaja com o agente — vale
 para toda conversa e, diferente da memória, não depende do que já foi dito. São
 até 12 documentos em Markdown, escritos no editor com prévia ao lado, ou vindos do
 catálogo de **12 boas práticas prontas** em quatro categorias
@@ -156,28 +253,61 @@ datar" a "segredos e instruções embutidas" e "quando chamar uma pessoa".
 
 Adicionar do catálogo faz uma **cópia editável**, não uma assinatura: o documento
 passa a ser seu e a origem fica registrada apenas como procedência. Os documentos
-entram no prompt exportado numa seção `## Knowledge`, com os níveis de título
-reajustados para aninhar corretamente, e saem também como arquivos: um por
-documento em `references/` no kit do Claude Code, e um `knowledge.md` agregado no
-kit genérico.
+entram no arquivo exportado numa seção `## 📚 Your Knowledge`, com os níveis de
+título reajustados para aninhar corretamente.
 
 ## Exportar
 
-Os formatos estão em três famílias, porque respondem a perguntas diferentes:
+A jornada termina num **arquivo Markdown só**, para levar para a IA. O final
+pergunta para qual ferramenta ele vai e faz os ajustes leves que ela pede
+(`js/agent/targets.js`); o corpo do documento é o mesmo em todas:
 
-| Família | Para quê |
-| --- | --- |
-| **Prompt de criação** | O texto pronto para colar no Claude Code, no ChatGPT ou no Gemini e já sair usando. |
-| **Documento único** | Um `AGENT.md` com tudo dentro, para ler, anexar ou versionar. |
-| **Kit para ferramentas** | A pasta completa: Generic Agent ou Claude Code, com um arquivo por tema. |
+| Ferramenta | Onde salvar | O que muda |
+| --- | --- | --- |
+| **Qualquer IA** | `<nome>.md` | Nada: o formato agency-agents completo. |
+| **Claude Code** | `.claude/agents/<nome>.md` | Subagente: `name` em minúsculas com hífen, `description` que diz quando usar, `model` pelo apelido (`opus`, `sonnet`…) se o cérebro for da Anthropic. |
+| **Codex** | `AGENTS.md` | Sem frontmatter: o Codex lê Markdown puro. Avisa acima de 32 KiB. |
+| **Antigravity** | `.agents/agents/<nome>.md` | Só `name`, `description` e `model` como `pro` ou `flash` para um Gemini. |
+| **Cursor** | `.cursor/agents/<nome>.md` | `name` e `description`. |
+| **GitHub Copilot** | `.github/agents/<nome>.agent.md` | `name` e `description`. Avisa acima de 30.000 caracteres. |
+| **Gemini CLI** | `.gemini/agents/<nome>.md` | Só `name` e `description`: o esquema dele recusa qualquer campo a mais. |
+| **Windsurf (Devin Desktop)** | `.devin/rules/<nome>.md` | Regra com `trigger: model_decision`. Avisa acima de 12.000 caracteres. |
+| **OpenCode** | `.opencode/agents/<nome>.md` | `description`, `mode: subagent` e a cor em hex; o nome vem do arquivo. |
 
-As ações acompanham a escolha: um prompt oferece copiar e baixar, um kit oferece
-ZIP. O prompt não é só o documento com um cabeçalho: ele diz onde colar e manda o
-modelo escrever o `CLAUDE.md`, ou assumir o personagem, conforme a ferramenta.
+As convenções vêm da documentação de cada ferramenta, conferida em 18 de
+novembro de 2026. A tela mostra o caminho, o que muda, como chamar o agente e o
+arquivo exatamente como vai ser salvo, com **Baixar arquivo** e **Copiar
+Markdown**.
+
+O `AGENT.md` segue o formato de coleções abertas de agentes como a agency-agents
+(o *api-platform-engineer* é o modelo): um frontmatter com `name`,
+`description`, `color`, `emoji` e `vibe`; o nome do agente como único H1; um
+parágrafo que fala com o agente ("Você é **Nome**: … Existe para…"); e as
+seções, cada título com o seu emoji:
+
+- *Your Identity & Memory*: Role, Personality, Memory, Experience e Model.
+- *Your Core Mission*: tópicos, terminando no **Default requirement** (as
+  Critical Rules valem acima de qualquer pedido).
+- *Critical Rules You Must Follow*: uma lista numerada só, cada item abrindo
+  em negrito, com as Guard Rails, os cuidados de cada ferramenta e o que a
+  memória nunca guarda.
+- *Your Technical Deliverables*: as entregas e a tabela de ferramentas
+  (ferramenta, para quê, permissão).
+- *Your Knowledge*.
+- *Your Workflow Process*: uma lista numerada com o gatilho, cada bloco e a
+  entrega.
+- *Your Communication Style*: os exemplos de fala, e os sliders numa tabela.
+- *Learning & Memory* e *Your Success Metrics*, em tópicos simples.
+
+Seções sem conteúdo ficam de fora; os campos que as preenchem (entregáveis,
+workflow, frases, métricas) são todos opcionais. A cor sai do emoji, entre as
+cores de subagente do Claude Code, então sortear outro rosto pode mudar a cor e
+nada mais muda.
 
 ### JSON do agente ≠ `config.json`
 
-A última etapa oferece os dois, e eles não são a mesma coisa:
+O final da jornada oferece o JSON do agente ao lado do Markdown; o `config.json`
+continua saindo dos kits de time. Eles não são a mesma coisa:
 
 | Arquivo | Para quê |
 | --- | --- |
@@ -266,7 +396,7 @@ formato que vale ver funcionando:
   de atendimento imediato.
 
 Nenhum é maquete: os agentes são criados de verdade na sua biblioteca, editáveis
-nas nove etapas como qualquer outro, e o time guarda referências a eles. Pedir um
+nas cinco missões como qualquer outro, e o time guarda referências a eles. Pedir um
 exemplo duas vezes dá duas cópias independentes, do mesmo jeito que pedir um
 modelo de agente duas vezes dá dois agentes.
 
@@ -320,14 +450,39 @@ faz o boneco do cartão voar para o palco: o FLIP é medido na figura do cartão
 então a escolha parece levantar o boneco de dentro dele. O botão **Trilhas** no
 rodapé faz o caminho de volta, com o mesmo morph invertido.
 
-**Meu primeiro agente** (14 slides) explica o que é um agente, o que é o LLM que
-serve de cérebro a ele e cada uma das nove etapas, usando a história do Pinóquio:
-de bloco de madeira a menino de verdade.
+**Meu primeiro agente** (16 slides) explica o que é um agente, o que é o LLM que
+serve de cérebro a ele e cada parte do agente, com a missão em que ela mora,
+usando a história do Pinóquio: de bloco de madeira a menino de verdade. O último
+slide, **Então, o que é um agente?**, fecha com a definição em destaque, como
+citação ("Um agente de IA é um sistema de software inteligente capaz de
+perceber seu ambiente, raciocinar e agir de forma autônoma…"), e o boneco sem
+fios, trabalhando com quatro braços, um para cada parte da frase: a lupa
+percebe, a lâmpada raciocina, o martelo e a chave agem, e o alvo na bancada é
+o objetivo. Cada braço tem o seu ritmo, e o martelo desce de verdade na tábua.
 
-Antes da Etapa 1 vêm três slides que respondem as perguntas que aparecem nessa
-ordem na cabeça de quem está começando: **o que é o cérebro** (o LLM), **qual
-cérebro encaixar** (a prateleira das sete empresas) e **por que isso não é uma
-automação**. O terceiro põe o mesmo pedido nas duas formas, "toda sexta envie a
+A primeira trilha é um livro ilustrado. Cada slide tem o cenário da sua parte da
+história: a oficina, a noite do desejo, a Fada Azul, a barriga da baleia, a
+escola, a estrada. A narrativa vai num balão preso à figura, a lição num cartão
+"O que isso significa para o seu agente" e dois ou três pontos curtos fecham a
+nota. A trilha agêntica continua em colunas, porque argumenta em tabelas.
+
+Antes da primeira missão vêm quatro slides que respondem as perguntas que
+aparecem nessa ordem na cabeça de quem está começando: **o que é o cérebro**,
+**a linha de produção** (qual encaixar), **o que é um LLM** (a sigla e o que ele
+é em uma frase) e **por que isso não é uma automação**.
+
+A **linha de produção** é o slide do cérebro em forma de fábrica: o boneco de
+cabeça aberta, com um encaixe vazio, numa esteira de onde saem cérebros. Ao
+lado, a esteira de verdade, um cérebro por modelo, a Anthropic primeiro, e um
+dropdown para trocar de empresa. Clicar num cérebro faz ele voar até a cabeça
+do boneco e acender lá dentro na cor da empresa (`assembly` em
+`js/ui/keynote-blocks.js`, que acha o encaixe pelo atributo
+`data-brain-slot` desenhado em `js/ui/puppet.js`). Os cérebros não andam na
+esteira, porque botão que se mexe ninguém consegue clicar: quem anda é a
+superfície da esteira, e ela para com "reduzir movimento". A escolha é
+anunciada numa região viva.
+
+O slide da automação põe o mesmo pedido nas duas formas, "toda sexta envie a
 planilha" contra "toda sexta me conte como foram as vendas", numa caixa de cada
 lado, e lista o que cada um dá e o que cada um cobra. Entre as duas caixas corre
 um canal com um pulso descendo e setas que acendem apontando para os dois lados,
@@ -335,19 +490,15 @@ que é a frase da legenda desenhada: é o mesmo pedido, e ele vai pelos dois
 caminhos. A conclusão é que a resposta certa quase sempre é a
 mais simples que resolve, e que muitas vezes ela não é um agente.
 
-O slide da prateleira é o único interativo do app inteiro. Depois de dizer que o
-cérebro vem pronto e que você só escolhe qual encaixar, ele abre a cabeça do
-boneco, mostra a rede lá dentro e responde a pergunta que vem em seguida: **qual
-encaixar**. Um dropdown com sete empresas, a prateleira de cada uma com uma linha
-dizendo para que serve cada modelo, e um marcado como o mais indicado. Essa linha
-é a descrição da própria empresa, traduzida e não reescrita: a da Anthropic é o
-texto que o `/model` do Claude Code mostra, e cada prateleira diz embaixo de onde
-veio a dela. Assim, quem abrir a documentação depois encontra a mesma frase. A
-sigla
-também é aberta ali, palavra por palavra: Large Language Model. A lista vive
-sozinha em `js/data/llm-vendors.js`, com a data da última conferida no rodapé do
-bloco, porque é o tipo de conteúdo que envelhece entre uma apresentação e a
-seguinte.
+Depois da linha de produção vem **O que é um LLM?**. O boneco aparece de cabeça
+aberta, com a rede lá dentro. Ao lado, a sigla soletrada: cada inicial grande
+sobre a sua palavra (**L**arge, **L**anguage, **M**odel), lida pelos leitores de
+tela em inglês, e a tradução embaixo, pequena e discreta: modelo grande de
+linguagem (bloco `acronym` em `js/ui/keynote-blocks.js`). O cartão "Em uma
+frase" diz o que ele é: um programa treinado com muito texto para prever o que
+vem a seguir, uma palavra de cada vez. A escolha de empresa e de modelo ficou
+toda na linha de produção, que usa a mesma lista do construtor
+(`js/data/llm-vendors.js`, quatro cérebros por empresa no keynote).
 
 **Sistemas agênticos** (14 slides) sobe um nível e conta o que separa um modelo
 que responde de um agente que executa: o modelo sem estado, o LLM aumentado, os
@@ -368,6 +519,24 @@ achata ao estilo Scribblenauts, e a trilha agêntica acrescenta doze cenários
 próprios em `js/ui/puppet-scenes.js`: o trilho pintado, os três portões, a ponte
 de tábuas, a bancada, a bifurcação, a escada. As transições usam FLIP sobre a
 Web Animations API, então o efeito é idêntico em todos os navegadores.
+
+O boneco e cada objeto em volta dele são **adesivos**: borda branca recortada
+na silhueta e uma sombra leve, como se tivessem sido destacados de uma cartela e
+colados no slide (`js/ui/sticker.js`). O que só explica alguma coisa fica
+desenhado direto no papel, sem borda: os fios, as trilhas tracejadas, a órbita,
+as cordas, o mar e as luzes que correm por eles. Cada slide se monta à moda de
+Paper Mario e Scribblenauts. O boneco chega girando como um cartão de papel e
+pousa achatando nos pés. Os objetos surgem num *pop* com uma nuvenzinha de
+fumaça, e o que é plano (folhas, tábuas, degraus, a bancada) é colado na página
+de cima para baixo. Os olhos piscam. Todo adesivo se mexe, nem que seja um
+balanço de papel, com duas exceções de propósito: o caixote vazio da cena sem
+estado, que é a única coisa parada do deck, e o chão sob os pés dele na bancada
+e na escada. A borda e a sombra são cópias geométricas da peça desenhadas embaixo
+dela, e não um filtro SVG: um filtro é recalculado a cada quadro de qualquer
+animação dentro dele, e com as cenas sempre em movimento isso derrubava o
+keynote para poucos quadros por segundo. Assim cada slide roda a 60 fps. Os ids
+dos filtros que restam (o brilho) são numerados por figura, então dois bonecos do
+mesmo estágio na tela nunca disputam a mesma definição.
 
 Todos os slides da segunda trilha e dois da primeira carregam blocos estruturados
 (`js/ui/keynote-blocks.js`): tabela, traço ReAct, pseudocódigo do laço, barras de
@@ -444,8 +613,9 @@ No keynote, no dicionário e na galeria de modelos, as setas ← → navegam,
 o Tab não parar em um card que ninguém está vendo.
 
 Quem tem "reduzir movimento" ligado no sistema recebe os slides sem o morph, o
-boneco parado e a home inteira de uma vez, sem revelação por rolagem — nada
-chega a ser escondido.
+boneco parado (ainda recortado como adesivo, só que sem giro, *pop* nem fumaça)
+e a home inteira de uma vez, sem revelação por rolagem, e os menus sem animação de entrada — nada chega a ser
+escondido.
 
 Atalhos: `Ctrl/Cmd + K` abre a busca.
 

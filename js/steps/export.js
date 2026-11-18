@@ -1,391 +1,261 @@
 // @ts-check
-/** Step 8 — Exportar (SPEC 36, 37, 39, 40, 50). */
+/**
+ * Exportar, the finale of the journey (SPEC 36, 50).
+ *
+ * The journey ends in one Markdown file to take to the AI. The user says which
+ * tool it is for (Claude Code, Codex, Antigravity, Cursor…) and the file takes
+ * the light changes that tool needs: where it is saved, its header, how its
+ * name is written (agent/targets.js). The file is shown as it will be saved,
+ * and follows the agent while the finale is open.
+ *
+ * The save file (the agent's JSON) stays on offer whatever else is missing:
+ * a half-filled agent is exactly what someone wants to carry to another
+ * browser, or hand to a colleague to finish.
+ */
 
 import { h, setChildren } from '../lib/dom.js'
 import { icon } from '../icons.js'
-import { DEFAULT_PRESET, PRESET_FAMILIES, getPreset, presetsInFamily } from '../agent/presets.js'
-import { getPromptTarget } from '../agent/prompts.js'
-import { buildFileTree, exportRootName } from '../agent/files.js'
+import { rafSchedule } from '../lib/debounce.js'
+import { AGENT_TARGETS, DEFAULT_TARGET, TARGETS_VERIFIED_ON, generateTargetFile, getTarget } from '../agent/targets.js'
 import { getExportBlockers } from '../agent/validate.js'
-import {
-  copyAgentMarkdown,
-  copyCreationPrompt,
-  downloadAgentJson,
-  downloadAgentMarkdown,
-  downloadAgentZip,
-  downloadConfigJson,
-  downloadCreationPrompt,
-} from '../agent/export.js'
+import { copyTargetFile, downloadAgentJson, downloadTargetFile } from '../agent/export.js'
 import { builderStore, setStep } from '../stores/builder-store.js'
-import { optionCard, wireRadioGroup } from '../ui/option-card.js'
+import { wireRadioGroup } from '../ui/option-card.js'
 import { showToast } from '../ui/toast.js'
-import { logger } from '../lib/logger.js'
-import { reactiveBlock, section, stepShell } from './step-shell.js'
+import { reactiveBlock, section } from './step-shell.js'
+import { missionOfTopic } from '../data/journey.js'
 
 /**
- * Render the exported paths as an indented tree (SPEC 37).
- * @param {string} root
- * @param {ReadonlyArray<import('../agent/files.js').ExportFile>} files
- * @returns {HTMLElement}
+ * The tool chosen last, so coming back to the finale finds it where it was.
+ * How the editor is being used, not part of the agent: never saved with it.
+ * @type {import('../agent/targets.js').TargetId}
  */
-function structureTree(root, files) {
-  /** @type {Map<string, string[]>} */
-  const folders = new Map()
-  /** @type {string[]} */
-  const topLevel = []
+let chosenTarget = DEFAULT_TARGET
 
-  for (const file of files) {
-    const parts = file.path.split('/')
-    if (parts.length === 1) {
-      topLevel.push(parts[0])
-    } else {
-      const folder = parts.slice(0, -1).join('/')
-      const existing = folders.get(folder) ?? []
-      existing.push(parts[parts.length - 1])
-      folders.set(folder, existing)
-    }
-  }
+/**
+ * @param {number} value
+ * @returns {string}
+ */
+const count = (value) => value.toLocaleString('pt-BR')
 
-  return h(
+/**
+ * Where a tool keeps the file, short enough for its card: the folder, or the
+ * file's own name when it has a fixed one.
+ * @param {import('../agent/targets.js').AgentTarget} target
+ * @returns {string}
+ */
+function folderOf(target) {
+  const path = target.path('x')
+  if (path.includes('/')) return path.slice(0, path.lastIndexOf('/') + 1)
+  return path === 'x.md' ? 'arquivo .md' : path
+}
+
+/** @returns {import('./step-shell.js').TopicView} */
+export function exportTopic() {
+  /* ------------------------------ the tools ------------------------------ */
+
+  const targets = h(
     'div',
-    { class: 'tree' },
-    h('div', { class: 'tree__root' }, icon('folder', { size: 15 }), `${root}/`),
-    h(
-      'ul',
-      { class: 'tree__list' },
-      ...topLevel.map((name) =>
-        h('li', { class: 'tree__file' }, icon('file-text', { size: 14 }), name)
-      ),
-      ...Array.from(folders.entries()).map(([folder, children]) =>
+    { class: 'vendor-grid target-grid', 'aria-label': 'Ferramenta' },
+    ...AGENT_TARGETS.map((target) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'vendor-card target-card',
+          role: 'radio',
+          'aria-checked': String(target.id === chosenTarget),
+          dataset: { target: target.id },
+          onclick: () => {
+            if (chosenTarget === target.id) return
+            chosenTarget = target.id
+            for (const card of targets.querySelectorAll('[role="radio"]')) {
+              if (card instanceof HTMLElement) {
+                card.setAttribute('aria-checked', String(card.dataset.target === chosenTarget))
+              }
+            }
+            renderFile()
+          },
+        },
         h(
-          'li',
-          { class: 'tree__folder' },
-          h('span', { class: 'tree__folder-name' }, icon('folder', { size: 14 }), `${folder}/`),
-          h(
-            'ul',
-            { class: 'tree__list' },
-            ...children.map((name) =>
-              h('li', { class: 'tree__file' }, icon('file-text', { size: 14 }), name)
-            )
-          )
+          'span',
+          { class: 'vendor-badge target-card__badge', 'aria-hidden': 'true', style: { background: target.color } },
+          target.mark
+        ),
+        h(
+          'span',
+          { class: 'vendor-card__text' },
+          h('span', { class: 'vendor-card__name' }, target.name),
+          h('span', { class: 'vendor-card__count target-card__path' }, folderOf(target))
         )
       )
     )
   )
-}
+  wireRadioGroup(targets)
 
-/** @returns {import('./step-shell.js').StepView} */
-export function exportStep() {
-  /** @type {import('../agent/presets.js').PresetId} */
-  let preset = DEFAULT_PRESET
+  /* ------------------------------- the file ------------------------------ */
 
-  const presetGroup = h('div', { class: 'preset-families' })
-  const structure = h('div', { class: 'export__structure' })
+  const where = h('div', { class: 'target-file__where' })
+  const preview = h('code', {})
+  const previewBox = h(
+    'pre',
+    { class: 'target-file__preview', tabindex: '0', 'aria-label': 'Conteúdo do arquivo' },
+    preview
+  )
 
-  /*
-   * One radiogroup per family, not one for all six: the families answer
-   * different questions, and arrow-key navigation that wraps across all of them
-   * would suggest they are variations of the same choice.
-   */
-  const renderPresets = () => {
+  function renderFile() {
+    const agent = builderStore.getState().agent
+    const target = getTarget(chosenTarget)
+    const file = generateTargetFile(agent, chosenTarget)
+
     setChildren(
-      presetGroup,
-      ...PRESET_FAMILIES.map((family) => {
-        const list = h(
-          'div',
-          { class: 'card-list', 'aria-label': family.label },
-          ...presetsInFamily(family.id).map((definition) =>
-            optionCard({
-              role: 'radio',
-              layout: 'row',
-              label: definition.label,
-              description: definition.description,
-              iconName: definition.icon,
-              selected: definition.id === preset,
-              onToggle: () => {
-                preset = definition.id
-                renderPresets()
-                renderStructure()
-                refreshActions()
-              },
-            })
+      where,
+      h(
+        'p',
+        { class: 'target-file__path' },
+        icon('folder', { size: 15 }),
+        h('span', { class: 'sr-only' }, 'Salve em: '),
+        h('code', {}, file.path)
+      ),
+      h('p', { class: 'helper' }, h('strong', {}, 'O que muda: '), target.summary),
+      h('p', { class: 'helper' }, h('strong', {}, 'Como usar: '), target.invoke),
+      file.overLimit
+        ? h(
+            'p',
+            { class: 'target-file__limit', role: 'status' },
+            icon('alert-triangle', { size: 15 }),
+            `${target.limitNote ?? ''} Este arquivo tem ${count(file.size)}${target.id === 'codex' ? ' bytes' : ' caracteres'}: tire documentos da missão Conhecimento para caber.`
           )
-        )
-        wireRadioGroup(list)
-
-        return h(
-          'div',
-          { class: 'preset-family' },
-          h(
-            'div',
-            { class: 'preset-family__header' },
-            h('h3', { class: 'preset-family__title' }, family.label),
-            h('p', { class: 'preset-family__description helper' }, family.description)
-          ),
-          list
-        )
-      })
+        : null
     )
+    preview.textContent = file.content
   }
 
-  const renderStructure = () => {
-    const agent = builderStore.getState().agent
-    const files = buildFileTree(agent, preset)
-    const root = exportRootName(agent, preset)
+  const schedule = rafSchedule(renderFile)
+  renderFile()
+  const unsubscribeFile = builderStore.select((state) => state.agent, schedule)
 
-    setChildren(
-      structure,
-      // A prompt and the single Markdown are both one file: a tree with one
-      // branch would be theatre.
-      files.length === 1
-        ? h(
-            'div',
-            { class: 'tree' },
-            h(
-              'div',
-              { class: 'tree__file tree__file--single' },
-              icon('file-text', { size: 15 }),
-              files[0].path
-            )
-          )
-        : structureTree(root, files),
+  /* ------------------------------ the actions ---------------------------- */
+
+  /** @param {HTMLElement} container */
+  const renderActions = (container) => {
+    const agent = builderStore.getState().agent
+    const blockers = getExportBlockers(agent)
+
+    const stateExport = h(
+      'div',
+      { class: 'export-state' },
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'btn btn-secondary',
+          onclick: () => {
+            downloadAgentJson(builderStore.getState().agent)
+            showToast({ message: 'JSON do agente baixado.', variant: 'success' })
+          },
+        },
+        icon('hard-drive', { size: 15 }),
+        'Baixar JSON do agente'
+      ),
       h(
         'p',
         { class: 'helper' },
-        files.length === 1
-          ? 'Um arquivo, pronto para copiar ou baixar.'
-          : `${files.length} arquivos serão gerados.`
+        'Guarda todas as etapas como estão. Ao criar um novo agente, este arquivo pode ser importado de volta.'
       )
     )
-  }
 
-  /**
-   * @param {HTMLElement} container
-   * @returns {void}
-   */
-  const renderActions = (container) => {
-    {
-      const agent = builderStore.getState().agent
-      const blockers = getExportBlockers(agent)
-
-      /**
-       * The save file, offered whatever else is missing.
-       *
-       * The gate below exists because documentation for a nameless agent is
-       * useless. A half-filled state is not: it is exactly what someone wants
-       * to carry to another browser, or hand to a colleague to finish.
-       *
-       * @returns {HTMLElement}
-       */
-      const stateExport = () =>
+    if (blockers.length > 0) {
+      setChildren(
+        container,
         h(
           'div',
-          { class: 'export-state' },
+          { class: 'export-gate' },
+          h('p', { class: 'export-gate__title' }, icon('alert-circle', { size: 16 }), 'Falta pouco para exportar'),
           h(
-            'button',
-            {
-              type: 'button',
-              class: 'btn btn-secondary',
-              onclick: () => {
-                downloadAgentJson(builderStore.getState().agent)
-                showToast({ message: 'JSON do agente baixado.', variant: 'success' })
-              },
-            },
-            icon('hard-drive', { size: 15 }),
-            'Baixar JSON do agente'
-          ),
-          h(
-            'p',
-            { class: 'helper' },
-            'Guarda todas as etapas como estão. Ao criar um novo agente, este arquivo pode ser importado de volta.'
-          )
-        )
-
-      if (blockers.length > 0) {
-        setChildren(
-          container,
-          h(
-            'div',
-            { class: 'export-gate' },
-            h(
-              'p',
-              { class: 'export-gate__title' },
-              icon('alert-circle', { size: 16 }),
-              'Falta pouco para exportar'
-            ),
-            h(
-              'ul',
-              { class: 'export-gate__list' },
-              ...blockers.map((blocker) =>
+            'ul',
+            { class: 'export-gate__list' },
+            ...blockers.map((blocker) =>
+              h(
+                'li',
+                null,
+                blocker.message,
+                ' ',
                 h(
-                  'li',
-                  null,
-                  blocker.message,
-                  ' ',
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      class: 'link-button',
-                      onclick: () => setStep(blocker.step),
-                    },
-                    'Resolver'
-                  )
+                  'button',
+                  { type: 'button', class: 'link-button', onclick: () => setStep(missionOfTopic(blocker.step)) },
+                  'Resolver'
                 )
               )
             )
-          ),
-          stateExport()
-        )
-        return
-      }
+          )
+        ),
+        stateExport
+      )
+      return
+    }
 
-      /**
-       * @param {string} label
-       * @param {string} iconName
-       * @param {() => void | Promise<void>} onClick
-       * @param {boolean} [primary]
-       */
-      const action = (label, iconName, onClick, primary = false) =>
+    setChildren(
+      container,
+      h(
+        'div',
+        { class: 'export-actions' },
         h(
           'button',
           {
             type: 'button',
-            class: `btn ${primary ? 'btn-primary' : 'btn-secondary'}`,
-            onclick: onClick,
+            class: 'btn btn-primary',
+            onclick: () => {
+              downloadTargetFile(builderStore.getState().agent, chosenTarget)
+              showToast({ message: 'Arquivo baixado.', variant: 'success' })
+            },
           },
-          icon(/** @type {any} */ (iconName), { size: 15 }),
-          label
-        )
-
-      /*
-       * The actions follow the chosen family. A ZIP of a single prompt would be
-       * an insult, and "Copiar prompt" is the whole point of that family, so
-       * each one leads with the action someone actually came for.
-       */
-      const definition = getPreset(preset)
-      const target = definition.promptTarget
-
-      /** @type {HTMLElement[]} */
-      const buttons = []
-
-      if (target) {
-        buttons.push(
-          action(
-            'Copiar prompt',
-            'copy',
-            async () => {
-              const ok = await copyCreationPrompt(builderStore.getState().agent, target)
+          icon('download', { size: 15 }),
+          'Baixar arquivo'
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn btn-secondary',
+            onclick: async () => {
+              const ok = await copyTargetFile(builderStore.getState().agent, chosenTarget)
               showToast({
-                message: ok ? 'Prompt copiado. Cole na ferramenta.' : 'Não foi possível copiar.',
+                message: ok ? 'Markdown copiado.' : 'Não foi possível copiar. Tente baixar o arquivo.',
                 variant: ok ? 'success' : 'error',
               })
             },
-            true
-          ),
-          action('Baixar prompt', 'download', () => {
-            downloadCreationPrompt(builderStore.getState().agent, target)
-            showToast({ message: 'Arquivo baixado.', variant: 'success' })
-          })
+          },
+          icon('copy', { size: 15 }),
+          'Copiar Markdown'
         )
-      } else if (definition.family === 'doc') {
-        buttons.push(
-          action(
-            'Copiar Markdown',
-            'copy',
-            async () => {
-              const ok = await copyAgentMarkdown(builderStore.getState().agent)
-              showToast({
-                message: ok ? 'Markdown copiado.' : 'Não foi possível copiar.',
-                variant: ok ? 'success' : 'error',
-              })
-            },
-            true
-          ),
-          action('Baixar AGENT.md', 'download', () => {
-            downloadAgentMarkdown(builderStore.getState().agent)
-            showToast({ message: 'Arquivo baixado.', variant: 'success' })
-          })
-        )
-      } else {
-        buttons.push(
-          action(
-            'Baixar ZIP',
-            'package',
-            async () => {
-              try {
-                await downloadAgentZip(builderStore.getState().agent, preset)
-                showToast({ message: 'Estrutura exportada.', variant: 'success' })
-              } catch (error) {
-                logger.error('ZIP generation failed', error)
-                showToast({
-                  message: 'Não foi possível gerar o arquivo. Tente novamente.',
-                  variant: 'error',
-                })
-              }
-            },
-            true
-          ),
-          action('Copiar Markdown', 'copy', async () => {
-            const ok = await copyAgentMarkdown(builderStore.getState().agent)
-            showToast({
-              message: ok ? 'Markdown copiado.' : 'Não foi possível copiar.',
-              variant: ok ? 'success' : 'error',
-            })
-          }),
-          action('Baixar Markdown', 'download', () => {
-            downloadAgentMarkdown(builderStore.getState().agent)
-            showToast({ message: 'Arquivo baixado.', variant: 'success' })
-          }),
-          action('Baixar config.json', 'file-text', () => {
-            downloadConfigJson(builderStore.getState().agent)
-            showToast({ message: 'Arquivo baixado.', variant: 'success' })
-          })
-        )
-      }
-
-      setChildren(
-        container,
-        target
-          ? h('p', { class: 'export-hint helper' }, getPromptTarget(target)?.where ?? '')
-          : null,
-        h('div', { class: 'export-actions' }, ...buttons),
-        stateExport()
-      )
-    }
+      ),
+      stateExport
+    )
   }
 
   const actions = reactiveBlock(
-    (state) => ({
-      name: state.agent.name.trim(),
-      objective: state.agent.objective.trim(),
-    }),
+    (state) => ({ name: state.agent.name.trim(), objective: state.agent.objective.trim() }),
     renderActions
   )
 
-  // Hoisted on purpose: the preset cards are built before `actions` exists, and
-  // their handlers only run long after both are in place.
-  function refreshActions() {
-    renderActions(actions.element)
-  }
-
-  renderPresets()
-  renderStructure()
-
-  const unsubscribeStructure = builderStore.select((state) => state.agent, renderStructure)
-
-  const element = stepShell(
-    'export',
-    section({ title: 'Formato', emoji: '📦' }, presetGroup),
-    section({ title: 'O que será gerado', emoji: '🗂️' }, structure),
-    section({ title: 'Exportar', emoji: '⬇️' }, actions.element)
-  )
+  const sections = [
+    section(
+      {
+        title: 'Para qual ferramenta?',
+        emoji: '🧰',
+        description: `Um arquivo só, com pequenos ajustes para a ferramenta escolhida. Convenções conferidas em ${TARGETS_VERIFIED_ON}.`,
+      },
+      targets
+    ),
+    section({ title: 'Seu arquivo', emoji: '📄' }, where, previewBox, actions.element),
+  ]
 
   return {
-    element,
+    sections,
     destroy: () => {
       actions.destroy()
-      unsubscribeStructure()
+      unsubscribeFile()
     },
   }
 }

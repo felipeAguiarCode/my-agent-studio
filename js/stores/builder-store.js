@@ -15,10 +15,12 @@ import { getSoulPreset } from '../data/soul-presets.js'
 import { getKnowledgeEntry } from '../data/knowledge-library.js'
 import { CUSTOM_TOOL_PREFIX } from '../agent/tool-catalogue.js'
 import { LIMITS } from '../agent/validate.js'
+import { getFlowBlock } from '../data/flow-blocks.js'
+import { uuid } from '../lib/uuid.js'
 import { ALWAYS_MEMORY_KINDS } from '../data/memory.js'
 import { MAX_TONES } from '../data/tones.js'
 import { MAX_TRAITS } from '../data/traits.js'
-import { STEP_IDS } from '../data/steps.js'
+import { JOURNEY_IDS } from '../data/journey.js'
 import { trackEvent } from '../lib/analytics.js'
 import { slugify } from '../lib/uuid.js'
 
@@ -27,7 +29,8 @@ import { slugify } from '../lib/uuid.js'
 /**
  * @typedef {Object} BuilderState
  * @property {import('../agent/types.js').Agent} agent
- * @property {import('../agent/types.js').StepId} step
+ * @property {import('../agent/types.js').JourneyId} step The mission on screen,
+ *   or the finale.
  * @property {SaveStatus} saveStatus
  * @property {string | null} saveError
  * @property {{ rule: import('../agent/types.js').AgentRule, index: number } | null} lastRemovedRule
@@ -79,7 +82,7 @@ function toggleWithLimit(list, value, max) {
 /* ---------------------------- navigation ---------------------------- */
 
 /**
- * @param {import('../agent/types.js').StepId} step
+ * @param {import('../agent/types.js').JourneyId} step
  * @returns {void}
  */
 export function setStep(step) {
@@ -90,8 +93,8 @@ export function setStep(step) {
 
 /** @param {number} delta @returns {void} */
 function moveStep(delta) {
-  const index = STEP_IDS.indexOf(builderStore.getState().step)
-  const next = STEP_IDS[index + delta]
+  const index = JOURNEY_IDS.indexOf(builderStore.getState().step)
+  const next = JOURNEY_IDS[index + delta]
   if (next) setStep(next)
 }
 
@@ -102,7 +105,7 @@ export const goToPreviousStep = () => moveStep(-1)
 
 /**
  * @param {import('../agent/types.js').Agent} agent
- * @param {import('../agent/types.js').StepId} [step]
+ * @param {import('../agent/types.js').JourneyId} [step]
  * @returns {void}
  */
 export function loadAgent(agent, step = 'identity') {
@@ -132,7 +135,7 @@ export function setSaveStatus(status, error = null) {
 /* ------------------------------- identity ---------------------------- */
 
 /**
- * @param {Partial<Pick<import('../agent/types.js').Agent, 'name' | 'description' | 'objective' | 'avatarId'>>} patch
+ * @param {Partial<Pick<import('../agent/types.js').Agent, 'name' | 'description' | 'objective' | 'avatarId' | 'emoji' | 'model' | 'vibe' | 'experience'>>} patch
  * @returns {void}
  */
 export function updateAgentFields(patch) {
@@ -597,6 +600,107 @@ export function addRestriction(text) {
       ? agent
       : { ...agent, memory: { ...agent.memory, restrictions: [...agent.memory.restrictions, trimmed] } }
   )
+}
+
+/* ---------------------------------- flow ---------------------------------- */
+
+/**
+ * Add a block to the agent's flow.
+ * @param {import('../agent/types.js').FlowNodeType} type
+ * @param {number} index Where it goes; past the end appends.
+ * @param {Partial<import('../agent/types.js').FlowNode>} [fields]
+ * @returns {string | null} The new block's id, or null when the flow is full.
+ */
+export function addFlowNode(type, index, fields = {}) {
+  const current = builderStore.getState().agent.workflow ?? []
+  if (current.length >= LIMITS.maxFlowNodes) return null
+  const block = getFlowBlock(type)
+  /** @type {import('../agent/types.js').FlowNode} */
+  const node = { id: uuid(), type, title: block.title, detail: '', ...fields }
+  patchAgent((agent) => {
+    const flow = [...(agent.workflow ?? [])]
+    flow.splice(Math.max(0, Math.min(index, flow.length)), 0, node)
+    return { ...agent, workflow: flow }
+  })
+  return node.id
+}
+
+/**
+ * @param {string} id
+ * @param {Partial<Omit<import('../agent/types.js').FlowNode, 'id'>>} patch
+ * @returns {void}
+ */
+export function updateFlowNode(id, patch) {
+  patchAgent((agent) => ({
+    ...agent,
+    workflow: (agent.workflow ?? []).map((node) => (node.id === id ? { ...node, ...patch } : node)),
+  }))
+}
+
+/**
+ * @param {string} id
+ * @returns {void}
+ */
+export function removeFlowNode(id) {
+  patchAgent((agent) => ({ ...agent, workflow: (agent.workflow ?? []).filter((node) => node.id !== id) }))
+}
+
+/**
+ * @param {string} id
+ * @param {-1 | 1} delta
+ * @returns {void}
+ */
+export function moveFlowNode(id, delta) {
+  patchAgent((agent) => {
+    const flow = [...(agent.workflow ?? [])]
+    const index = flow.findIndex((node) => node.id === id)
+    const target = index + delta
+    if (index === -1 || target < 0 || target >= flow.length) return agent
+    ;[flow[index], flow[target]] = [flow[target], flow[index]]
+    return { ...agent, workflow: flow }
+  })
+}
+
+/* ----------------------------- free-text lists ---------------------------- */
+
+/**
+ * Add an entry to one of the agent's free-text lists.
+ * @param {import('../agent/types.js').ListField} field
+ * @param {string} text
+ * @returns {boolean} false when the entry is empty, a duplicate, or the list is full.
+ */
+export function addListItem(field, text) {
+  const trimmed = text.trim().slice(0, LIMITS.listItemMax)
+  const current = builderStore.getState().agent[field] ?? []
+  if (!trimmed || current.includes(trimmed) || current.length >= LIMITS.maxListItems) return false
+  patchAgent((agent) => ({ ...agent, [field]: [...(agent[field] ?? []), trimmed] }))
+  return true
+}
+
+/**
+ * @param {import('../agent/types.js').ListField} field
+ * @param {number} index
+ * @returns {void}
+ */
+export function removeListItem(field, index) {
+  patchAgent((agent) => ({ ...agent, [field]: (agent[field] ?? []).filter((_, i) => i !== index) }))
+}
+
+/**
+ * Move an entry up or down, for the lists where order is meaning (the workflow).
+ * @param {import('../agent/types.js').ListField} field
+ * @param {number} index
+ * @param {-1 | 1} delta
+ * @returns {void}
+ */
+export function moveListItem(field, index, delta) {
+  patchAgent((agent) => {
+    const list = [...(agent[field] ?? [])]
+    const target = index + delta
+    if (target < 0 || target >= list.length) return agent
+    ;[list[index], list[target]] = [list[target], list[index]]
+    return { ...agent, [field]: list }
+  })
 }
 
 /**

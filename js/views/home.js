@@ -5,7 +5,7 @@ import { h, setChildren } from '../lib/dom.js'
 import { icon } from '../icons.js'
 import { avatarArt } from '../ui/avatar-art.js'
 import { gradientRing } from '../ui/gradient-ring.js'
-import { DEFAULT_AVATAR_ID } from '../data/avatars.js'
+import { studioMark } from '../ui/studio-mark.js'
 import { deleteAgent, libraryStore, listAgents } from '../stores/library-store.js'
 import { navigate } from '../router.js'
 import { relativeTime } from '../components/agent-card.js'
@@ -52,7 +52,7 @@ export function homeView() {
                 class: 'recent-item__open',
                 onclick: () => navigate(`/studio/${agent.id}`),
               },
-              avatarArt(agent.avatarId, 40),
+              avatarArt(agent.emoji, 40),
               h(
                 'span',
                 { class: 'recent-item__text' },
@@ -106,7 +106,8 @@ export function homeView() {
       h(
         'div',
         { class: 'hero__art', 'aria-hidden': 'true' },
-        gradientRing(avatarArt(DEFAULT_AVATAR_ID, 268), {
+        // The studio's own mark: the white robot on the brand gradient.
+        gradientRing(studioMark(268), {
           size: 320,
           thickness: 7,
           glow: true,

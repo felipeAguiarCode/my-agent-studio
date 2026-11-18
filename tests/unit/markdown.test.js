@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AGENT_COLORS,
+  agentColor,
   generateAgentMarkdown,
+  yamlValue,
   joinBlocks,
   knowledgeDocument,
   knowledgeSection,
@@ -31,73 +34,168 @@ describe('orderedRuleTexts', () => {
 })
 
 describe('generateAgentMarkdown', () => {
-  it('produces the SPEC 35 document shape for a fully configured agent', () => {
+  it('opens with a frontmatter of name, description, color, emoji and vibe', () => {
+    const markdown = generateAgentMarkdown(createStarterAgent())
+    const header = markdown.slice(0, markdown.indexOf('\n---\n') + 5)
+
+    expect(markdown.startsWith('---\nname: Redator de E-mails de Vendas\n')).toBe(true)
+    expect(header).toContain('description: Escreve e revisa e-mails de prospecção que soam humanos.')
+    expect(header).toMatch(new RegExp(`\\ncolor: (${AGENT_COLORS.join('|')})\\n`))
+    expect(header).toContain('emoji: 📧')
+    // The essence carries a colon, so it has to be quoted to stay valid YAML.
+    expect(header).toContain('vibe: "Honestidade comercial: nunca prometer o que o produto não entrega."')
+  })
+
+  it('lays the body out section by section, each heading with its emoji', () => {
     const markdown = generateAgentMarkdown(createStarterAgent())
 
-    expect(markdown.startsWith('# Redator de E-mails de Vendas\n')).toBe(true)
-    for (const section of [
-      '## Purpose',
-      '## Soul',
-      '### Mission',
-      '### Essence',
-      '### Values',
-      '## Personality',
-      '### Tone',
-      '### Traits',
-      '### Response Style',
-      '## Guard Rails',
-      '## Tools',
-      '## Memory',
-      '### Remember',
-      '### Never Remember',
-    ]) {
-      expect(markdown).toContain(section)
+    // The name is the only H1, as in agency-agents; the emoji is in the header.
+    expect(markdown).toContain('\n# Redator de E-mails de Vendas\n')
+    expect(markdown.match(/^# /gm)).toHaveLength(1)
+    expect(markdown).toContain(
+      '\nVocê é **Redator de E-mails de Vendas**: escreve e revisa e-mails de prospecção que soam humanos. Existe para escrever e revisar e-mails'
+    )
+    const sections = [
+      '## 🧠 Your Identity & Memory',
+      '## 🎯 Your Core Mission',
+      '- **Default requirement**:',
+      '## 🚨 Critical Rules You Must Follow',
+      '## 📋 Your Technical Deliverables',
+      '### Ferramentas',
+      '## 📚 Your Knowledge',
+      '## 🔄 Your Workflow Process',
+      '## 💭 Your Communication Style',
+      '### Behavior',
+      '## 🔄 Learning & Memory',
+    ]
+    let last = -1
+    for (const section of sections) {
+      const at = markdown.indexOf(section)
+      expect(at, section).toBeGreaterThan(last)
+      last = at
     }
+    // Nothing closes the document but its last section.
+    expect(markdown).not.toContain('Instructions Reference')
+    expect(markdown).not.toMatch(/\n---\n\n[^\n]*$/)
   })
 
   it('renders human labels, not internal ids', () => {
     const markdown = generateAgentMarkdown(createStarterAgent())
-    expect(markdown).toContain('- Consultivo')
-    expect(markdown).toContain('- Profissional')
-    expect(markdown).toContain('Claro e direto.')
+    expect(markdown).toContain('- Tone: Consultivo, Direto, Profissional')
+    expect(markdown).toContain('- Response Style: Claro e direto.')
     expect(markdown).not.toContain('clear-direct')
     expect(markdown).not.toContain('consultative')
   })
 
-  it('numbers hard rules in their user-defined order', () => {
+  it('lists the rules in their user-defined order, one numbered list with bold leads', () => {
     const markdown = generateAgentMarkdown(createStarterAgent())
-    expect(markdown).toContain('1. Nunca invente números, cases ou resultados de clientes.')
-    expect(markdown).toContain(
-      '6. Pergunte o contexto do cliente antes de escrever, se ele não foi dado.'
+    const first = markdown.indexOf('1. **Nunca invente números, cases ou resultados de clientes.**')
+    const last = markdown.indexOf('**Pergunte o contexto do cliente antes de escrever, se ele não foi dado.**')
+    expect(first).toBeGreaterThan(-1)
+    expect(last).toBeGreaterThan(first)
+    // What memory must never keep is a rule too, in the same list.
+    const rules = markdown.slice(markdown.indexOf('## 🚨'), markdown.indexOf('## 📋'))
+    expect(rules).toMatch(/\n\d+\. \*\*Memória:\*\* Nunca armazenar senhas\./)
+    expect(rules).not.toContain('###')
+  })
+
+  it('bolds only the first sentence of a rule that has more than one', () => {
+    const markdown = generateAgentMarkdown(
+      createEmptyAgent({
+        name: 'Regras',
+        guardRails: [{ id: '1', text: 'Nunca invente dados. Se faltar, pergunte.', order: 0 }],
+      })
     )
+    expect(markdown).toContain('1. **Nunca invente dados.** Se faltar, pergunte.')
+  })
+
+  it('fills the identity, deliverables, workflow, voice and success sections from their fields', () => {
+    const markdown = generateAgentMarkdown(
+      createEmptyAgent({
+        name: 'Completo',
+        vibe: 'Calmo sob pressão.',
+        experience: 'Anos de plantão.',
+        deliverables: ['Resumo do incidente'],
+        workflow: [
+          { id: 'a', type: 'trigger', title: 'Alerta do monitoramento' },
+          { id: 'b', type: 'step', title: 'Perguntar o que mudou' },
+          { id: 'c', type: 'approval', title: 'Propor o rollback' },
+          { id: 'd', type: 'output', title: 'Resumo do incidente' },
+        ],
+        phrases: ['O que mudou nos últimos dez minutos?'],
+        successMetrics: ['O incidente fecha com causa conhecida'],
+      })
+    )
+
+    expect(markdown).toContain('vibe: Calmo sob pressão.')
+    expect(markdown).toContain('- **Experience**: Anos de plantão.')
+    expect(markdown).toContain('## 📋 Your Technical Deliverables\n\n### Entregas\n\n- Resumo do incidente')
+    // The flow is one numbered list with bold lead-ins, no Step headings.
+    expect(markdown).toContain(
+      [
+        '## 🔄 Your Workflow Process',
+        '',
+        '1. **Trigger: Alerta do monitoramento**',
+        '2. **Perguntar o que mudou**',
+        '3. **Propor o rollback** (Approval): Pare e espere o OK de uma pessoa antes de seguir.',
+        '4. **Output: Resumo do incidente**',
+      ].join('\n')
+    )
+    expect(markdown).not.toContain('### Step')
+    expect(markdown).toContain('- Example: "O que mudou nos últimos dez minutos?"')
+    expect(markdown).toContain('## 🎯 Your Success Metrics\n\nVocê tem sucesso quando:\n\n- O incidente fecha com causa conhecida')
   })
 
   it('omits sections with nothing in them', () => {
     const agent = createEmptyAgent({ name: 'Vazio', guardRails: [], tools: [] })
     const markdown = generateAgentMarkdown(agent)
 
-    expect(markdown).toContain('# Vazio')
-    expect(markdown).not.toContain('## Purpose')
-    expect(markdown).not.toContain('## Soul')
-    expect(markdown).not.toContain('## Guard Rails')
-    expect(markdown).not.toContain('## Tools')
+    expect(markdown).toContain('\n# Vazio\n')
+    expect(markdown).not.toContain('Your Core Mission')
+    expect(markdown).not.toContain('Default requirement')
+    expect(markdown).not.toContain('### Ferramentas')
+    expect(markdown).not.toContain('Technical Deliverables')
+    expect(markdown).not.toContain('Workflow Process')
+    expect(markdown).not.toContain('Success Metrics')
+    expect(markdown).not.toContain('vibe:')
   })
 
-  it('falls back to a placeholder title when the agent is unnamed', () => {
-    expect(generateAgentMarkdown(createEmptyAgent())).toContain('# Agente sem nome')
+  it('falls back to a placeholder title and description when the agent is unnamed', () => {
+    const markdown = generateAgentMarkdown(createEmptyAgent())
+    expect(markdown).toContain('name: Agente sem nome')
+    expect(markdown).toContain('description: Agente criado no My Agent Studio.')
+    expect(markdown).toContain('\n# Agente sem nome\n')
+  })
+
+  it('carries the emoji the user rolled in the frontmatter', () => {
+    const markdown = generateAgentMarkdown(createEmptyAgent({ name: 'Raposa', emoji: '🦊' }))
+    expect(markdown).toContain('emoji: 🦊')
+  })
+
+  it('keeps the colour stable for a given emoji', () => {
+    const fox = createEmptyAgent({ emoji: '🦊' })
+    expect(agentColor(fox)).toBe(agentColor(createEmptyAgent({ emoji: '🦊' })))
+    expect(AGENT_COLORS).toContain(agentColor(fox))
+  })
+
+  it('quotes a frontmatter value only when YAML needs it', () => {
+    expect(yamlValue('Escreve e-mails')).toBe('Escreve e-mails')
+    expect(yamlValue('Regra: nunca mentir')).toBe('"Regra: nunca mentir"')
+    expect(yamlValue('Diz "não"')).toBe('"Diz \\"não\\""')
+    expect(yamlValue('- começa com hífen')).toBe('"- começa com hífen"')
   })
 
   it('describes sliders with a human band, never a bare number', () => {
     const markdown = generateAgentMarkdown(createStarterAgent())
-    expect(markdown).toContain('Criatividade: 60/100 — Experimental')
-    expect(markdown).toContain('Precisão: 70/100 — Rigoroso')
+    expect(markdown).toContain('| Criatividade | 60/100 | Experimental |')
+    expect(markdown).toContain('| Precisão | 70/100 | Rigoroso |')
   })
 
   /**
    * "Has a terminal" and "may run commands without asking" are different
    * statements, and only the second one matters to whoever runs the agent.
    */
-  it('states the permission of every tool, before its usage notes', () => {
+  it('states the permission of every tool, and keeps its care with the other rules', () => {
     const agent = createAgentFromTemplate('sales-email')
     const markdown = generateAgentMarkdown({
       ...agent,
@@ -106,13 +204,13 @@ describe('generateAgentMarkdown', () => {
       ),
     })
 
-    expect(markdown).toContain('- **Web Search**')
-    expect(markdown).toContain('  - Permissão: usa sem pedir confirmação')
-    expect(markdown).toContain('  - Permissão: pergunta antes de usar')
+    expect(markdown).toContain('| Ferramenta | Para quê | Permissão |')
+    expect(markdown).toMatch(/\| \*\*Web Search\*\* \| [^|]+ \| usa sem pedir confirmação \|/)
+    expect(markdown).toMatch(/\| \*\*Email\*\* \| [^|]+ \| pergunta antes de usar \|/)
 
-    // The permission is the line a harness acts on, so it comes first.
-    const tools = markdown.slice(markdown.indexOf('## Tools'))
-    expect(tools.indexOf('Permissão:')).toBeLessThan(tools.indexOf('Citar a fonte'))
+    // The care a tool asks for is a rule, so it is listed with the rules.
+    const rules = markdown.slice(markdown.indexOf('## 🚨'), markdown.indexOf('## 📋'))
+    expect(rules).toMatch(/\n\d+\. \*\*Ao usar Web Search:\*\* Citar a fonte/)
   })
 
   it('uses the permission the user chose over the catalogue default', () => {
@@ -124,7 +222,7 @@ describe('generateAgentMarkdown', () => {
       ),
     })
 
-    expect(markdown).toContain('  - Permissão: somente leitura')
+    expect(markdown).toMatch(/\| \*\*Web Search\*\* \| [^|]+ \| somente leitura \|/)
   })
 
   it('describes a custom tool with the name and purpose the user gave it', () => {
@@ -144,8 +242,7 @@ describe('generateAgentMarkdown', () => {
       ],
     })
 
-    expect(markdown).toContain('- **MCP do time** — Consultar o catálogo interno.')
-    expect(markdown).toContain('  - Permissão: pergunta antes de usar')
+    expect(markdown).toContain('| **MCP do time** | Consultar o catálogo interno. | pergunta antes de usar |')
   })
 
   it('never leaves more than one blank line between blocks', () => {
@@ -164,7 +261,8 @@ describe('generateAgentMarkdown', () => {
       objective: 'Objetivo',
       guardRails: [{ id: '1', text: '# Isto não é um título', order: 0 }],
     })
-    expect(generateAgentMarkdown(agent)).toContain('1. # Isto não é um título')
+    expect(generateAgentMarkdown(agent)).toContain('1. **# Isto não é um título**')
+    expect(generateAgentMarkdown(agent)).not.toMatch(/^# Isto/m)
   })
 })
 
@@ -188,7 +286,7 @@ describe('knowledgeSection', () => {
   it('emits nothing at all when there is no knowledge', () => {
     expect(knowledgeSection(createStarterAgent())).not.toBe('')
     expect(knowledgeSection(createEmptyAgent())).toBe('')
-    expect(generateAgentMarkdown(createEmptyAgent())).not.toContain('## Knowledge')
+    expect(generateAgentMarkdown(createEmptyAgent())).not.toContain('Your Knowledge')
   })
 
   it('lists documents in their own order, under one heading', () => {
@@ -264,9 +362,11 @@ describe('knowledgeSection', () => {
     expect(section).not.toMatch(/^#{7}/m)
   })
 
-  it('sits between tools and memory in the full document', () => {
+  it('sits between tools and the communication style in the full document', () => {
     const markdown = generateAgentMarkdown(createStarterAgent())
-    expect(markdown.indexOf('## Tools')).toBeLessThan(markdown.indexOf('## Knowledge'))
-    expect(markdown.indexOf('## Knowledge')).toBeLessThan(markdown.indexOf('## Memory'))
+    expect(markdown.indexOf('## 🛠️ Your Tools')).toBeLessThan(markdown.indexOf('## 📚 Your Knowledge'))
+    expect(markdown.indexOf('## 📚 Your Knowledge')).toBeLessThan(
+      markdown.indexOf('## 💭 Your Communication Style')
+    )
   })
 })

@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/dom'
 import userEvent from '@testing-library/user-event'
-import { rulesStep } from '../../js/steps/rules.js'
+import { rulesTopic } from '../../js/steps/rules.js'
+import { mountTopic } from '../helpers/mount-topic.js'
 import { getAgent, loadAgent } from '../../js/stores/builder-store.js'
 import { createEmptyAgent } from '../../js/agent/defaults.js'
 
@@ -11,7 +12,7 @@ let view
 
 beforeEach(() => {
   loadAgent(createEmptyAgent())
-  view = rulesStep()
+  view = mountTopic(rulesTopic)
   document.body.appendChild(view.element)
 })
 

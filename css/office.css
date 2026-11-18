@@ -62,11 +62,6 @@
   background: var(--surface);
 }
 
-/* Same colour an agent has at its desk: the hue is the agent's identity. */
-.team-card__seat .avatar-art {
-  filter: hue-rotate(var(--sprite-hue, 0deg));
-}
-
 .team-card__seat--empty {
   width: 34px;
   height: 34px;
@@ -801,7 +796,6 @@
   display: block;
   /* Squash from the feet, never the middle: that is the whole trick. */
   transform-origin: 50% 100%;
-  filter: hue-rotate(var(--sprite-hue, 0deg));
   animation: desk-hop var(--sprite-speed, 1.4s) var(--sprite-delay, 0ms) infinite;
 }
 

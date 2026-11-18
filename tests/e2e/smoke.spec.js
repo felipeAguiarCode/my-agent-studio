@@ -21,26 +21,23 @@ test('every route loads with no console errors', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Meus agentes' })).toBeVisible()
 
   await page.goto('/#/studio/new')
-  await expect(page.getByRole('navigation', { name: /Etapas/ })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Missões da criação' })).toBeVisible()
 
   // The title used to be rebuilt per route, with an em dash joining the crumb to
   // the product name. It is fixed now, so it must not drift as routes change.
   await expect(page).toHaveTitle('Agent Studio')
 
-  // Walk every step so each step module actually executes.
-  for (const label of [
-    'Objetivo',
-    'Soul',
-    'Personalidade',
-    'Guard Rails',
-    'Ferramentas',
-    'Conhecimento',
-    'Memória',
-    'Exportar',
+  // Walk every mission and the finale so each topic module actually executes.
+  for (const name of [
+    /Missão 2: Objetivo\./,
+    /Missão 3: Conhecimento\./,
+    /Missão 4: Ferramentas\./,
+    /Missão 5: Comportamento\./,
+    'Exportar: fim da jornada',
   ]) {
-    const stepButton = page.getByRole('button', { name: new RegExp(`Etapa \\d+: ${label}\\.`) })
-    await stepButton.click()
-    await expect(stepButton).toHaveAttribute('aria-current', 'step')
+    const missionButton = page.getByRole('button', { name })
+    await missionButton.click()
+    await expect(missionButton).toHaveAttribute('aria-current', 'step')
   }
 
   // The team routes come after the builder walk, not in the middle of it: the

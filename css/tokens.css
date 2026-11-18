@@ -36,6 +36,15 @@
   --accent-soft: #fdf2f9;
   --accent-soft-strong: #fae8f4;
 
+  /* The creation journey, in the game prototype's purple (5.6:1 on white). */
+  --journey-accent: #7437ef;
+  --journey-accent-deep: #5527c4;
+  --journey-accent-soft: #f4effe;
+  --journey-accent-line: #ddd0fd;
+  --journey-bg: #f7f5fe;
+  --journey-done: #1f7a4a;
+  --journey-done-soft: #e9f8ef;
+
   /* ---- Gradients (SPEC 10) ---- */
   --gradient-primary: linear-gradient(
     135deg,
@@ -104,11 +113,9 @@
 
   /* ---- Layout (SPEC 12) ---- */
   --header-height: 60px;
-  --sidebar-width: 260px;
-  --sidebar-rail: 64px;
-  --preview-width: 420px;
-  --preview-rail: 46px;
-  --content-max: 720px;
+  /* The character sheet beside every mission. */
+  --sheet-width: 400px;
+  --content-max: 760px;
 
   /* ---- Motion ---- */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);

@@ -31,6 +31,16 @@ export const LIMITS = Object.freeze({
   maxTones: MAX_TONES,
   maxTraits: MAX_TRAITS,
   maxRules: 40,
+  // The fields that fill the agent document's own sections: vibe and
+  // experience in its identity, and the lists for deliverables, workflow,
+  // example phrases and success metrics.
+  vibeMax: 120,
+  experienceMax: 300,
+  listItemMax: 200,
+  maxListItems: 10,
+  flowTitleMax: 120,
+  flowDetailMax: 400,
+  maxFlowNodes: 24,
   // Team fields live here with every other field length, so the team screen gets
   // textField's counter and aria-invalid for free instead of a second copy of
   // that plumbing. The team's structural ceiling is in team/defaults.js.
@@ -197,7 +207,8 @@ export function validateAgent(agent) {
 
 /**
  * @typedef {Object} ExportBlocker
- * @property {import('./types.js').StepId} step
+ * @property {import('./types.js').TopicId} step The topic to fix; the mission
+ *   holding it comes from `missionOfTopic` (data/journey.js).
  * @property {string} message
  */
 

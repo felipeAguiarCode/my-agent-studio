@@ -9,8 +9,11 @@
 import { uuid } from '../lib/uuid.js'
 import { defaultSliderValues } from '../data/behavior-sliders.js'
 import { DEFAULT_AVATAR_ID } from '../data/avatars.js'
+import { DEFAULT_EMOJI, emojiOrDefault } from '../data/emojis.js'
 import { ALWAYS_MEMORY_KINDS } from '../data/memory.js'
 import { getTemplate } from '../data/templates.js'
+import { TEMPLATE_WORKFLOWS } from '../data/template-workflows.js'
+import { coerceModel } from '../data/llm-vendors.js'
 import { getKnowledgeEntry } from '../data/knowledge-library.js'
 import { createToolCatalogue } from './tool-catalogue.js'
 import { LIMITS } from './validate.js'
@@ -109,6 +112,14 @@ export function createEmptyAgent(overrides = {}) {
     description: '',
     objective: '',
     avatarId: DEFAULT_AVATAR_ID,
+    emoji: DEFAULT_EMOJI,
+    model: null,
+    vibe: '',
+    experience: '',
+    deliverables: [],
+    workflow: [],
+    phrases: [],
+    successMetrics: [],
     soul: { mission: '', essence: '', philosophy: '', values: [] },
     personality: {
       tones: [],
@@ -156,6 +167,8 @@ export function createAgentFromTemplate(templateId) {
     ...base,
     name: source.name,
     description: source.description,
+    // The card's emoji is the agent's own from the start.
+    emoji: emojiOrDefault(template.emoji),
     objective: source.objective,
     soul: { ...base.soul, ...source.soul },
     personality: { ...base.personality, ...source.personality },
@@ -177,6 +190,18 @@ export function createAgentFromTemplate(templateId) {
       // never replace them.
       restrictions: [...base.memory.restrictions, ...(source.extraRestrictions ?? [])],
     },
+    model: coerceModel(source.model),
+    deliverables: [...(source.deliverables ?? [])],
+    successMetrics: [...(source.successMetrics ?? [])],
+    phrases: [...(source.phrases ?? [])],
+    // How it works, block by block, written for the template's job.
+    workflow: (TEMPLATE_WORKFLOWS[template.id] ?? []).map((block) => ({
+      id: uuid(),
+      type: block.type,
+      title: block.title,
+      detail: block.detail ?? '',
+      ...(block.toolId ? { toolId: block.toolId } : {}),
+    })),
   }
 }
 
@@ -196,6 +221,7 @@ export function duplicateAgent(agent) {
     // agents that share an id have nothing keeping them apart the moment anything
     // starts keying off it.
     knowledge: agent.knowledge.map((doc) => ({ ...doc, id: uuid() })),
+    workflow: (agent.workflow ?? []).map((node) => ({ ...node, id: uuid() })),
     createdAt: now,
     updatedAt: now,
   }

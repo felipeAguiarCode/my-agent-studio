@@ -1,68 +1,35 @@
 // @ts-check
 /**
- * Generated avatar artwork (SPEC 16).
+ * An agent's face wherever it appears outside the builder: the home list,
+ * library cards, the team bench and the office.
  *
- * Each avatar is a gradient field with a glyph knocked out on top, drawn at
- * render time. Because it is geometry rather than a bitmap it stays crisp at
- * any size and adds nothing to the page weight budget in SPEC 66.
+ * It is the agent's emoji (data/emojis.js), the same one its character sheet
+ * shows and its AGENT.md carries in the frontmatter, so the face someone rolled
+ * while creating the agent is the one they find on every other screen.
+ *
+ * Decorative: the agent's name is always written right beside it.
  */
 
-import { s } from '../lib/dom.js'
-import { ICON_SHAPES } from '../icons.data.js'
-import { getAvatar } from '../data/avatars.js'
-
-const VIEWBOX = 96
-/** The 24x24 glyph is scaled 2x and centred inside the 96x96 field. */
-const GLYPH_SCALE = 2
-const GLYPH_OFFSET = (VIEWBOX - 24 * GLYPH_SCALE) / 2
+import { h } from '../lib/dom.js'
+import { emojiOrDefault } from '../data/emojis.js'
 
 /**
- * @param {string | undefined} avatarId
- * @param {number} [size]
- * @returns {SVGSVGElement}
+ * @param {string | undefined} emoji
+ * @param {number} [size] Edge of the disc, in CSS pixels.
+ * @returns {HTMLSpanElement}
  */
-export function avatarArt(avatarId, size = 96) {
-  const avatar = getAvatar(avatarId)
-  // Gradient ids must be unique per document, or the first one wins everywhere.
-  const gradientId = `avatar-${avatar.id}-${Math.round(size)}`
-  const shapes = ICON_SHAPES[avatar.icon] ?? []
-
-  return s(
-    'svg',
+export function avatarArt(emoji, size = 96) {
+  return h(
+    'span',
     {
       class: 'avatar-art',
-      width: size,
-      height: size,
-      viewBox: `0 0 ${VIEWBOX} ${VIEWBOX}`,
-      role: 'img',
-      'aria-label': `Avatar ${avatar.name}`,
-    },
-    s(
-      'defs',
-      null,
-      s(
-        'linearGradient',
-        { id: gradientId, x1: '0', y1: '0', x2: '1', y2: '1' },
-        s('stop', { offset: '0', 'stop-color': avatar.gradient[0] }),
-        s('stop', { offset: '0.55', 'stop-color': avatar.gradient[1] }),
-        s('stop', { offset: '1', 'stop-color': avatar.gradient[2] })
-      )
-    ),
-    s('rect', { width: VIEWBOX, height: VIEWBOX, rx: VIEWBOX / 2, fill: `url(#${gradientId})` }),
-    s(
-      'g',
-      {
-        transform: `translate(${GLYPH_OFFSET} ${GLYPH_OFFSET}) scale(${GLYPH_SCALE})`,
-        fill: 'none',
-        stroke: '#ffffff',
-        'stroke-width': 1.6,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-        opacity: '0.96',
+      'aria-hidden': 'true',
+      style: {
+        width: `${size}px`,
+        height: `${size}px`,
+        fontSize: `${Math.round(size * 0.56)}px`,
       },
-      ...shapes.map((shape) =>
-        s(/** @type {keyof SVGElementTagNameMap} */ (shape.t), { ...shape.a })
-      )
-    )
+    },
+    emojiOrDefault(emoji)
   )
 }

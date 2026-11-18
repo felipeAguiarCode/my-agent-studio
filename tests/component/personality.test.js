@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/dom'
 import userEvent from '@testing-library/user-event'
-import { personalityStep } from '../../js/steps/personality.js'
+import { personalityTopic } from '../../js/steps/personality.js'
+import { mountTopic } from '../helpers/mount-topic.js'
 import { loadAgent, getAgent } from '../../js/stores/builder-store.js'
 import { createEmptyAgent, DEFAULT_SLIDERS } from '../../js/agent/defaults.js'
 import { BEHAVIOR_PRESETS, BEHAVIOR_SLIDERS } from '../../js/data/behavior-sliders.js'
@@ -12,7 +13,7 @@ let view
 
 beforeEach(() => {
   loadAgent(createEmptyAgent())
-  view = personalityStep()
+  view = mountTopic(personalityTopic)
   document.body.appendChild(view.element)
 })
 

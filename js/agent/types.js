@@ -88,12 +88,51 @@
  */
 
 /**
+ * The agent's free-text lists, edited with components/text-list.js.
+ * @typedef {'deliverables' | 'phrases' | 'successMetrics'} ListField
+ */
+
+/**
+ * The kinds of block in the agent's flow (data/flow-blocks.js).
+ * @typedef {'trigger' | 'step' | 'tool' | 'condition' | 'approval' | 'memory' | 'output'} FlowNodeType
+ */
+
+/**
+ * One block of the agent's step-by-step flow.
+ * @typedef {Object} FlowNode
+ * @property {string} id
+ * @property {FlowNodeType} type
+ * @property {string} title
+ * @property {string} [detail]
+ * @property {string} [toolId] For a tool block: which equipped tool it uses.
+ */
+
+/**
+ * The model an agent runs on: a company from the shelf in data/llm-vendors.js,
+ * and one of its models, by name.
+ * @typedef {Object} AgentModel
+ * @property {string} vendor
+ * @property {string} name
+ */
+
+/**
  * @typedef {Object} Agent
  * @property {string} id
  * @property {string} name
  * @property {string} [description]
  * @property {string} objective
- * @property {string} [avatarId]
+ * @property {string} [avatarId] The robot the quest banner draws (data/avatars.js).
+ * @property {string} [emoji] The agent's face: on the character sheet, on every
+ *   card, and in the AGENT.md frontmatter (data/emojis.js).
+ * @property {AgentModel | null} [model] The LLM it runs on, or null until one is
+ *   chosen (data/llm-vendors.js).
+ * @property {string} [vibe] One line of how it comes across: the frontmatter `vibe`.
+ * @property {string} [experience] What it knows or has lived through.
+ * @property {string[]} [deliverables] What it produces.
+ * @property {FlowNode[]} [workflow] How it works, block by block, in order
+ *   (components/flow-editor.js).
+ * @property {string[]} [phrases] Things it would say: examples of its voice.
+ * @property {string[]} [successMetrics] How to tell it did well.
  * @property {AgentSoul} soul
  * @property {AgentPersonality} personality
  * @property {AgentRule[]} guardRails
@@ -105,8 +144,22 @@
  */
 
 /**
- * The builder's nine steps (SPEC 8, SPEC 56).
- * @typedef {'identity' | 'objective' | 'soul' | 'personality' | 'rules' | 'tools' | 'knowledge' | 'memory' | 'export'} StepId
+ * The nine things an agent is made of, each one a part of a mission. They were
+ * the builder's nine steps (SPEC 8, SPEC 56) before creation became a journey of
+ * five missions, and they still name what the keynote explains and what an
+ * export blocker points at.
+ * @typedef {'identity' | 'objective' | 'soul' | 'personality' | 'rules' | 'tools' | 'knowledge' | 'memory' | 'export'} TopicId
+ */
+
+/**
+ * The five missions of the creation journey (data/journey.js).
+ * @typedef {'identity' | 'objective' | 'knowledge' | 'tools' | 'behavior'} MissionId
+ */
+
+/**
+ * Where the builder can be: one of the missions, or the finale where the agent
+ * is exported.
+ * @typedef {MissionId | 'export'} JourneyId
  */
 
 /**

@@ -4,7 +4,6 @@
 import { h } from '../lib/dom.js'
 import { icon } from '../icons.js'
 import { avatarArt } from '../ui/avatar-art.js'
-import { hueMap } from '../ui/office-sprite.js'
 import { navigate } from '../router.js'
 import { relativeTime } from './agent-card.js'
 import { getAgent } from '../stores/library-store.js'
@@ -43,9 +42,6 @@ export function teamCard({ team, onExport, onDelete }) {
   const name = team.name.trim() || 'Time sem nome'
   const summary = team.objective.trim() || 'Sem objetivo definido ainda.'
   const overflow = team.members.length - STRIP_LIMIT
-  // The same assignment the office makes, so a face keeps its colour between
-  // the card and the desk.
-  const hues = hueMap(team.members.map((member) => member.agentId))
 
   /**
    * @param {string} label
@@ -74,23 +70,13 @@ export function teamCard({ team, onExport, onDelete }) {
       h(
         'div',
         { class: 'team-card__roster', 'aria-hidden': 'true' },
-        // Static portraits, not sprites: the list is not the office, and four
+        // Static faces, not sprites: the list is not the office, and four
         // figures hopping in every card would turn a quiet page into a
-        // fairground. The hue still comes from the agent id, so a face keeps the
-        // same colour here that it has at its desk.
+        // fairground. Each face is the agent's own emoji, as at its desk.
         ...team.members
           .slice(0, STRIP_LIMIT)
           .map((member) =>
-            h(
-              'span',
-              {
-                class: 'team-card__seat',
-                ref: (/** @type {HTMLElement} */ el) => {
-                  el.style.setProperty('--sprite-hue', `${hues.get(member.agentId) ?? 0}deg`)
-                },
-              },
-              avatarArt(getAgent(member.agentId)?.avatarId, 30)
-            )
+            h('span', { class: 'team-card__seat' }, avatarArt(getAgent(member.agentId)?.emoji, 30))
           ),
         overflow > 0 ? h('span', { class: 'team-card__more' }, `+${overflow}`) : null,
         team.members.length === 0
