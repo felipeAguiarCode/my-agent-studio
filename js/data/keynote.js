@@ -152,7 +152,7 @@ export const KEYNOTE = Object.freeze([
     story:
       'Um trilho leva o vagão ao destino sem errar uma vez sequer, desde que alguém tenha assentado cada dormente antes. A raposa enganou o Pinóquio uma vez; na segunda, ele já sabia desviar. O trilho nunca aprendeu curva nenhuma.',
     lesson:
-      'Automação percorre o caminho que você desenhou antes. Agente recebe o destino e escolhe o caminho na hora. A diferença não é qual dos dois é mais moderno, é quem decide os passos, e a resposta certa quase sempre é a mais simples que resolve. Se você consegue listar os passos de antemão, automação faz melhor, mais barato e sem surpresa. O agente só se paga quando o caminho depende do que aparecer no meio.',
+      'Automação percorre o caminho que você desenhou antes; agente recebe o destino e escolhe o caminho na hora. A resposta certa quase sempre é a mais simples que resolve: se dá para listar os passos de antemão, automação faz melhor, mais barato e sem surpresa. O agente só se paga quando o caminho depende do que aparecer no meio.',
     blocks: [
       {
         type: 'tradeoff',
@@ -165,11 +165,9 @@ export const KEYNOTE = Object.freeze([
             pros: [
               'Faz sempre igual, e dá para conferir antes de soltar',
               'Custo e tempo são os mesmos toda vez',
-              'Quando quebra, quebra numa linha que dá para achar',
             ],
             cons: [
               'Se o arquivo mudar de nome, para de funcionar',
-              'Não faz nada que não esteja escrito',
               'Cada exceção nova vira mais uma regra para manter',
             ],
           },
@@ -179,12 +177,10 @@ export const KEYNOTE = Object.freeze([
             example: '"Toda sexta, me conte como foram as vendas da semana."',
             pros: [
               'Se vira quando o caminho muda debaixo dele',
-              'Entende o pedido, e não só o comando',
               'Uma instrução cobre casos que você não listou',
             ],
             cons: [
               'Duas execuções iguais podem não dar no mesmo',
-              'Custo e tempo só se conhecem no fim',
               'Erra com confiança, e achar onde errou dá trabalho',
             ],
           },
